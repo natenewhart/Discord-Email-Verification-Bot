@@ -15,10 +15,10 @@ class GuildRegistry
 public:
 	struct GuildData // Per guild configuration variables
 	{
-		std::vector<std::string> domains;              // Valid email domains
-		std::unique_ptr<const Mailer::IMailer> mailer; // Mailer object stored
-		dpp::snowflake verifiedRoleId;
-		Mailer::Type mailerType;                       // SMTP, Console, etc
+		const std::vector<std::string> domains;              // Valid email domains
+		const std::unique_ptr<const Mailer::IMailer> mailer; // Mailer object stored
+		const dpp::snowflake verifiedRoleId;
+		const Mailer::Type mailerType;                       // SMTP, Console, etc
 	};
 
 public:

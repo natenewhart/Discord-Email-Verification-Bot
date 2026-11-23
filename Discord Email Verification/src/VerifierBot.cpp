@@ -3,11 +3,11 @@
 VerifierBot::VerifierBot()
 	: mStatus(Env::load() && mGuildData.GetStatus())
 	, mBot(Env::getVar("BOT_TOKEN"))
-	, mMailer(Env::getVar("SMTP_HOST", "smtp.gmail.com"),
-			  static_cast<unsigned int>(std::stoul(Env::getVar("SMTP_PORT", "587"))),
-			  Env::getVar("SMTP_USERNAME"),
-			  Env::getVar("SMTP_PASSWORD"),
-			  Env::getVar("DISPLAY_NAME", "Email Verifier"))
+	//, mMailer(Env::getVar("SMTP_HOST", "smtp.gmail.com"),
+	//		  static_cast<unsigned int>(std::stoul(Env::getVar("SMTP_PORT", "587"))),
+	//		  Env::getVar("SMTP_USERNAME"),
+	//		  Env::getVar("SMTP_PASSWORD"),
+	//		  Env::getVar("DISPLAY_NAME", "Email Verifier"))
 {
 	mBot.on_log(dpp::utility::cout_logger());
 	mBot.on_ready([this](const dpp::ready_t& event) { OnReady(event); });
@@ -57,6 +57,7 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event)
 	{
 		event.reply(dpp::message("You are already verified.")
 					.set_flags(dpp::m_ephemeral)); // Hidden message only to user
+		return;
 	}
 
 	std::string verificationCode = "fallback"; // Verification code given by SubmitUser
@@ -66,7 +67,7 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event)
 	{
 		event.thinking(true);
 
-		Mailer::SendResult emailResult = mMailer.Send(ConstructEmail(userEmail, verificationCode));
+		Mailer::SendResult emailResult = GetGuild(event.command.guild_id).mailer->Send(ConstructEmail(userEmail, verificationCode));
 
 		if (emailResult.sendStatus == Mailer::SendStatus::Pass)
 		{
@@ -74,7 +75,7 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event)
 				"Check your inbox, then run /confirm <code>. If it doesn't arrive in a few minutes, "
 				"check the spelling of your address and run /verify again."));
 		}
-		else
+		else // TODO: take user and server errors handled differently from mailer
 		{
 			mVerifier.RemoveUser(userId);
 			mBot.log(dpp::ll_error, "email send failed: " + emailResult.errorMessage);

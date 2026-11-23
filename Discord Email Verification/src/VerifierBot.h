@@ -38,6 +38,6 @@ private:
 	bool mStatus;
 	dpp::cluster mBot;
 	Verify mVerifier;
-	Mailer::SMTP mMailer;
+	//Mailer::SMTP mMailer;
 };
 

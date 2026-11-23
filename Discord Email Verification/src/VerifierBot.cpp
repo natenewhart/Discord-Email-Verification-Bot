@@ -158,7 +158,7 @@ Mailer::Email VerifierBot::ConstructEmail(std::string to, std::string code)
 	return email;
 }
 
-const GuildRegistry::GuildData& VerifierBot::GetGuild(dpp::snowflake id) const
+const GuildRegistry::Guild& VerifierBot::GetGuild(dpp::snowflake id) const
 {
 	return mGuildData.Get(id);
 }

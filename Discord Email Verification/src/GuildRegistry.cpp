@@ -21,7 +21,7 @@ GuildRegistry::GuildRegistry()
         {
             auto mailerType = Mailer::StringToType(guild["mailer"]["type"].get<std::string>());
 
-            mGuildIdToConfigMap.emplace(ConvertJsonId(guildId), GuildData{
+            mGuildIdToConfigMap.emplace(ConvertJsonId(guildId), Guild{
                 guild["allowedDomains"].get<std::vector<std::string>>(),
                 AllocateMailer(guild, mailerType),
                 ConvertJsonId(guild["verifiedRoleId"]),
@@ -57,7 +57,7 @@ bool GuildRegistry::GetStatus() const
     return mFileStatus;
 }
 
-const GuildRegistry::GuildData& GuildRegistry::Get(dpp::snowflake guildId) const
+const GuildRegistry::Guild& GuildRegistry::Get(dpp::snowflake guildId) const
 {
 	return mGuildIdToConfigMap.at(guildId);
 }

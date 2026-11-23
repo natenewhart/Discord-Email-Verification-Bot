@@ -3,11 +3,6 @@
 VerifierBot::VerifierBot()
 	: mStatus(Env::load() && mGuildData.GetStatus())
 	, mBot(Env::getVar("BOT_TOKEN"))
-	//, mMailer(Env::getVar("SMTP_HOST", "smtp.gmail.com"),
-	//		  static_cast<unsigned int>(std::stoul(Env::getVar("SMTP_PORT", "587"))),
-	//		  Env::getVar("SMTP_USERNAME"),
-	//		  Env::getVar("SMTP_PASSWORD"),
-	//		  Env::getVar("DISPLAY_NAME", "Email Verifier"))
 {
 	mBot.on_log(dpp::utility::cout_logger());
 	mBot.on_ready([this](const dpp::ready_t& event) { OnReady(event); });

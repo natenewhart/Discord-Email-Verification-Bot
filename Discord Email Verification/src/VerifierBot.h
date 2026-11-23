@@ -35,9 +35,8 @@ private:
 
 private:
 	GuildRegistry mGuildData;
-	bool mStatus;
+	bool mStatus; // Disk loading errors
 	dpp::cluster mBot;
 	Verify mVerifier;
-	//Mailer::SMTP mMailer;
 };
 

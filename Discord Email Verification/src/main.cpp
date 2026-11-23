@@ -52,7 +52,7 @@
 int main()
 {
 	VerifierBot bot;
-	if (!bot.GetStatus()) return -1; // Env failure
+	if (!bot.GetStatus()) return -1; // Disk load error
 
 	bot.Start();
 	return 0;

@@ -9,15 +9,15 @@
 namespace Mailer
 {
     // ---------------------- General ----------------------
-	namespace
+	namespace // Anonymouse namespace
 	{
-		constexpr std::array scStringToMailerType = // Static array map for "string" -> "Mailer::Type"
+		constexpr std::array scStringToMailerType = // Static array maps "string" -> "Mailer::Type"
 		{
 			std::pair{std::string_view{"console"}, Mailer::Type::Console},
 			std::pair{std::string_view{"smtp"}, Mailer::Type::SMTP}
 		};
 	}
-	Type StringToType(std::string_view type)
+	Type StringToType(std::string_view type) // Use scStringToMailerType map to return Type enumerate from string
 	{
 		for (const auto& [name, value] : scStringToMailerType)
 		{

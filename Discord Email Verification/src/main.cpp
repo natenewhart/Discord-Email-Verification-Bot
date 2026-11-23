@@ -48,9 +48,12 @@
 #include <format>
 
 #include "VerifierBot.h"
+#include "EnvLoader.h"
 
 int main()
 {
+    if (!Env::load()) return -1;
+
 	VerifierBot bot;
 	if (!bot.GetStatus()) return -1; // Disk load error
 

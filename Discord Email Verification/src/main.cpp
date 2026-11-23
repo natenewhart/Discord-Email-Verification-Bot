@@ -75,19 +75,19 @@ int TestGuildRegistry()
         std::println("Guild ID: {}", static_cast<uint64_t>(guildId));
 
         std::println("Allowed Domains:");
-        for (const auto& domain : guild.domains)
+        for (const auto& domain : guild->domains)
         {
             std::println("  - {}", domain);
         }
 
         std::println("Verified Role ID: {}",
-                     static_cast<uint64_t>(guild.verifiedRoleId));
+                     static_cast<uint64_t>(guild->verifiedRoleId));
 
         std::println("Mailer Type: {}",
-                     guild.mailerType == Mailer::Type::SMTP ? "SMTP" : "Console");
+                     guild->mailerType == Mailer::Type::SMTP ? "SMTP" : "Console");
 
         std::println("Mailer Initialized: {}",
-                     guild.mailer ? "Yes" : "No");
+                     guild->mailer ? "Yes" : "No");
     }
 
     std::println("\n========== END REGISTRY ==========");

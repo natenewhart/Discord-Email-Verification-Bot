@@ -31,7 +31,7 @@ private:
 	void AddVerifiedRole(const dpp::slashcommand_t& event);
 
 	static Mailer::Email ConstructEmail(std::string to, std::string code);
-	const GuildRegistry::Guild& GetGuild(dpp::snowflake id) const;
+	GuildRegistry::ConfigPtr GetGuild(dpp::snowflake id) const;
 
 private:
 	GuildRegistry mGuildData;

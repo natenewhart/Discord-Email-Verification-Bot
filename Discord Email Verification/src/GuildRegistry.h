@@ -12,31 +12,31 @@ using json = nlohmann::json; // TODO: possibly remove this and clean up file
 
 /* Multithread TODO:
 * mutex which locks when pulling from map
-* Map returns shared_ptr copy to Guild
-* When updating Guild make a copy and then lock only when you std::move the shared ptr data over into the map
+* Map returns shared_ptr copy to Config
+* When updating Config make a copy and then lock only when you std::move the shared ptr data over into the map
 * When updating the map by adding a new guild mutex lock the whole block so that no threads can access map during this duration
 */
 
 class GuildRegistry
 {
 public:
-	struct Guild // Per guild configuration variables
+	struct Config // Per guild configuration variables
 	{
 		std::vector<std::string> domains;              // Valid email domains
 		std::unique_ptr<const Mailer::IMailer> mailer; // Mailer object stored
 		dpp::snowflake verifiedRoleId;
 		Mailer::Type mailerType;                       // SMTP, Console, etc
 	};
-	using GuildPtr = std::shared_ptr<Guild>;
+	using ConfigPtr = std::shared_ptr<const Config>; // Point to const Config immutable read access
 
 public:
 	GuildRegistry();
 	bool GetStatus() const;
 
-	const Guild& Get(dpp::snowflake guildId) const; // Return guild data given inputted guild id
+	ConfigPtr Get(dpp::snowflake guildId) const; // Return guild data given inputted guild id
 	const auto& GetAll() const { return mGuildIdToConfigMap; }
 	void AddGuild(dpp::snowflake event); // Add guild to JSON file and map
-	void UpdateGuild(dpp::snowflake id, const Guild& newGuildData);
+	void UpdateGuild(dpp::snowflake id, const Config& newGuildData);
 
 private:
 	std::unique_ptr<const Mailer::IMailer> AllocateMailer(const json& guildJson, Mailer::Type type) const;
@@ -44,7 +44,7 @@ private:
 
 private:
 	bool mFileStatus;
-	std::unordered_map<dpp::snowflake, GuildPtr> mGuildIdToConfigMap;
+	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;
 	std::mutex mMutex;
 };
 

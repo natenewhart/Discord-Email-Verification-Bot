@@ -56,13 +56,13 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event)
 	}
 
 	std::string verificationCode = "fallback"; // Verification code given by SubmitUser
-	switch (mVerifier.SubmitUser(GetGuild(event.command.guild_id).domains, userId, userEmail, verificationCode))
+	switch (mVerifier.SubmitUser(GetGuild(event.command.guild_id)->domains, userId, userEmail, verificationCode))
 	{
 	case Verify::SubmissionResults::Pass:
 	{
 		event.thinking(true);
 
-		Mailer::SendResult emailResult = GetGuild(event.command.guild_id).mailer->Send(ConstructEmail(userEmail, verificationCode));
+		Mailer::SendResult emailResult = GetGuild(event.command.guild_id)->mailer->Send(ConstructEmail(userEmail, verificationCode));
 
 		if (emailResult.sendStatus == Mailer::SendStatus::Pass)
 		{
@@ -97,7 +97,7 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event)
 bool VerifierBot::IsVerified(const dpp::guild_member& member) const
 {
 	const auto& roles = member.get_roles();
-	return std::find(roles.begin(), roles.end(), GetGuild(member.guild_id).verifiedRoleId) != roles.end();
+	return std::find(roles.begin(), roles.end(), GetGuild(member.guild_id)->verifiedRoleId) != roles.end();
 }
 
 void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event)
@@ -131,7 +131,7 @@ void VerifierBot::AddVerifiedRole(const dpp::slashcommand_t& event)
 {
 	auto userId = event.command.usr.id;
 	dpp::snowflake guildId = event.command.guild_id;
-	dpp::snowflake verifiedRoleId = GetGuild(guildId).verifiedRoleId; // Replace with your Role ID
+	dpp::snowflake verifiedRoleId = GetGuild(guildId)->verifiedRoleId; // Replace with your Role ID
 
 	mBot.guild_member_add_role(guildId, userId, verifiedRoleId, [event, this](const dpp::confirmation_callback_t& callback)
 	{
@@ -158,7 +158,7 @@ Mailer::Email VerifierBot::ConstructEmail(std::string to, std::string code)
 	return email;
 }
 
-const GuildRegistry::Guild& VerifierBot::GetGuild(dpp::snowflake id) const
+GuildRegistry::ConfigPtr VerifierBot::GetGuild(dpp::snowflake id) const
 {
 	return mGuildData.Get(id);
 }

@@ -21,12 +21,15 @@ GuildRegistry::GuildRegistry()
         {
             auto mailerType = Mailer::StringToType(guild["mailer"]["type"].get<std::string>());
 
-            mGuildIdToConfigMap.emplace(ConvertJsonId(guildId), Guild{
-                guild["allowedDomains"].get<std::vector<std::string>>(),
-                AllocateMailer(guild, mailerType),
-                ConvertJsonId(guild["verifiedRoleId"]),
-                mailerType
-            });
+            mGuildIdToConfigMap.emplace(ConvertJsonId(guildId), std::make_shared<const Config>(
+                Config
+                {
+                    guild["allowedDomains"].get<std::vector<std::string>>(),
+                    AllocateMailer(guild, mailerType),
+                    ConvertJsonId(guild["verifiedRoleId"]),
+                    mailerType
+                }
+            ));
         }
     }
     catch (const json::parse_error& e) {
@@ -57,7 +60,7 @@ bool GuildRegistry::GetStatus() const
     return mFileStatus;
 }
 
-const GuildRegistry::Guild& GuildRegistry::Get(dpp::snowflake guildId) const
+GuildRegistry::ConfigPtr GuildRegistry::Get(dpp::snowflake guildId) const
 {
 	return mGuildIdToConfigMap.at(guildId);
 }

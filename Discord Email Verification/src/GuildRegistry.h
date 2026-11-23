@@ -8,7 +8,7 @@
 #include <dpp/dpp.h>
 
 #include "Mailer.h"
-using json = nlohmann::json;
+using json = nlohmann::json; // TODO: possibly remove this and clean up file
 
 class GuildRegistry
 {

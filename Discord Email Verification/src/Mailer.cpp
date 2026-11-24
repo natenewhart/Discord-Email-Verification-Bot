@@ -27,7 +27,6 @@ namespace Mailer
 
 		throw std::invalid_argument("Unknown mailer type: " + std::string(type));
 	}
-
 	std::string TypeToString(Type type)
 	{
 		for (const auto& [name, value] : scStringToMailerType)

@@ -92,7 +92,7 @@ bool GuildRegistry::UpdateConfigFeild(dpp::snowflake id, std::string_view fieldN
         if (guild.find(fieldName) == guild.end()) // Field valid name check
             return false;
 
-        // TODO: verify value type here
+        // TODO: verify value type here (exception does catch?)
 
         guild[fieldName] = fieldValue; // Set new field value
         

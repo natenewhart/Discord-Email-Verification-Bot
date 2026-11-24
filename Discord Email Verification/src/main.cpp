@@ -254,5 +254,5 @@ int UpdateTests()
 
 int main()
 {
-    return UpdateTests();
+	return BotMain();
 }

@@ -32,11 +32,12 @@ void VerifierBot::OnReady(const dpp::ready_t& event)
 		confirm.add_option(dpp::command_option(dpp::co_string, "code", "The code from your email", true));
 
 		dpp::slashcommand config("config", "Enter config field to change", mBot.me.id);
-		confirm.add_option(dpp::command_option(dpp::co_string, "config field", "The name of config variable to change", true));
+		config.add_option(dpp::command_option(dpp::co_string, "field_name", "The name of config variable to change", true));
+		config.add_option(dpp::command_option(dpp::co_string, "field_value", "The value of variable", true));
 
 		const std::vector<dpp::slashcommand> commands{ verify, confirm, config};
 
-		for (const auto& [guildId, config] : mGuildData.GetAll()) // Add guild commands to each guild
+		for (const auto& [guildId, _] : mGuildData.GetAll()) // Add guild commands to each guild
 			mBot.guild_bulk_command_create(commands, dpp::snowflake(guildId));
 	}
 }
@@ -156,8 +157,20 @@ void VerifierBot::AddVerifiedRole(const dpp::slashcommand_t& event)
 void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
 {
 	// Check if user is admin
-	// case by case update per inputted feild
-	auto fieldName = std::get<std::string>(event.get_parameter("email"));
+	auto fieldName  = std::get<std::string>(event.get_parameter("field_name"));
+	std::string fieldValue = std::get<std::string>(event.get_parameter("field_value"));
+
+	event.thinking(true);
+	bool status = mGuildData.UpdateConfigFeild(event.command.guild_id, fieldName, fieldValue);
+
+	if (status)
+	{
+		event.edit_original_response(dpp::message(
+			"Field was successfully updated"));
+		return;
+	}
+	event.edit_original_response(dpp::message(
+		"Field failed to update"));
 }
 
 // ------------------- Helpers -------------------

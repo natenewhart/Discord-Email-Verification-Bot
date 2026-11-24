@@ -19,7 +19,7 @@ GuildRegistry::GuildRegistry()
         std::cerr << "Could not open the file!" << std::endl;
         mFileStatus = false;
     }
-    try
+    try // TODO: make decision if should catch failures on release
     {
         json data = json::parse(file);
 

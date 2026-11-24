@@ -32,7 +32,7 @@ public:
 
 public:
 	GuildRegistry();
-	bool GetStatus() const;
+	bool GetStatus() const; // File load on construction status
 
 	ConfigPtr Get(dpp::snowflake guildId) const; // Return guild data given inputted guild id
 	const auto& GetAll() const { return mGuildIdToConfigMap; } // TODO: is this thread safe?
@@ -52,7 +52,7 @@ private:
 	void UpdateMapConfigPtr(dpp::snowflake id, Config config); // Allocate config unique ptr and swap into map
 
 private:
-	bool mFileStatus;
+	bool mFileStatus; // File load on construction boolean
 	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;
 	mutable std::mutex mMapMutex;  // Lock when accessing mGuildIdToConfigMap
 	mutable std::mutex mJsonMutex; // Lock when reading and writing to json file

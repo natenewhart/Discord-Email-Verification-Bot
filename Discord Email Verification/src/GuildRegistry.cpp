@@ -8,6 +8,37 @@
 
 #include "EnvLoader.h"
 
+// DEBUG:
+
+static inline void HandleExceptions() // Json exception catcher
+{
+    try
+    {
+        throw;
+    }
+    catch (const json::parse_error& e) {
+     // Triggered by invalid JSON syntax (e.g., missing quotes or trailing commas)
+        std::cerr << "JSON Syntax Error: " << e.what() << '\n'
+            << "Byte position of error: " << e.byte << '\n';
+    }
+    catch (const json::out_of_range& e) {
+     // Triggered when .at("key") cannot find the requested key
+        std::cerr << "Missing Key Error: " << e.what() << '\n';
+    }
+    catch (const json::type_error& e) {
+     // Triggered when the JSON value type doesn't match the C++ type
+        std::cerr << "Type Mismatch Error: " << e.what() << '\n';
+    }
+    catch (const json::exception& e) {
+     // Catch-all for any other nlohmann::json error
+        std::cerr << "General JSON Error: " << e.what() << '\n';
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "Exception: " << e.what() << '\n';
+    }
+}
+
 GuildRegistry::GuildRegistry()
     : mFileStatus(true) // Default file loading parameter
 {
@@ -33,26 +64,9 @@ GuildRegistry::GuildRegistry()
             mGuildIdToConfigMap.emplace(ConvertJsonId(guildId), ConstructConfigPtr(guild));
         }
     }
-    catch (const json::parse_error& e) {
-     // Triggered by invalid JSON syntax (e.g., missing quotes or trailing commas)
-        std::cerr << "JSON Syntax Error: " << e.what() << '\n'
-            << "Byte position of error: " << e.byte << '\n';
-    }
-    catch (const json::out_of_range& e) {
-     // Triggered when .at("key") cannot find the requested key
-        std::cerr << "Missing Key Error: " << e.what() << '\n';
-    }
-    catch (const json::type_error& e) {
-     // Triggered when the JSON value type doesn't match the C++ type
-        std::cerr << "Type Mismatch Error: " << e.what() << '\n';
-    }
-    catch (const json::exception& e) {
-     // Catch-all for any other nlohmann::json error
-        std::cerr << "General JSON Error: " << e.what() << '\n';
-    }
-    catch (const std::exception& e)
+    catch (...)
     {
-        std::cerr << "Exception: " << e.what() << '\n';
+        HandleExceptions();
     }
 }
 
@@ -115,37 +129,17 @@ bool GuildRegistry::UpdateConfigFeild(dpp::snowflake id, std::string_view fieldN
         jsonLock.unlock(); // Unlock after update to disk
 
         configPtr = ConstructConfigPtr(guild); // Construct config object with new json values
-    }
-    catch (const json::parse_error& e) {
-     // Triggered by invalid JSON syntax (e.g., missing quotes or trailing commas)
-        std::cerr << "JSON Syntax Error: " << e.what() << '\n'
-            << "Byte position of error: " << e.byte << '\n';
-        return false;
-    }
-    catch (const json::out_of_range& e) {
-     // Triggered when .at("key") cannot find the requested key
-        std::cerr << "Missing Key Error: " << e.what() << '\n';
-        return false;
-    }
-    catch (const json::type_error& e) {
-     // Triggered when the JSON value type doesn't match the C++ type
-        std::cerr << "Type Mismatch Error: " << e.what() << '\n';
-        return false;
-    }
-    catch (const json::exception& e) {
-     // Catch-all for any other nlohmann::json error
-        std::cerr << "General JSON Error: " << e.what() << '\n';
-        return false;
-    }
-    catch (const std::exception& e)
-    {
-        std::cerr << "Exception: " << e.what() << '\n';
-        return false;
-    }
-    std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
-    mGuildIdToConfigMap[id] = std::move(configPtr);
 
-    return true;
+        std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
+        mGuildIdToConfigMap[id] = std::move(configPtr);
+
+        return true;
+    }
+    catch (...)
+    {
+        HandleExceptions();
+        return false;
+    }
 }
 
 // --------------------------- Generic Helpers ---------------------------
@@ -208,37 +202,18 @@ bool GuildRegistry::AddGuildConfig(dpp::snowflake id, Config config)
         json configJson = json::parse(file);
         file.close(); // TODO: is this good practice?
         UpdateJson(configJson, id, config);
-        if (!WriteToConfigFile(configJson)) return false;
+        if (!WriteToConfigFile(configJson))
+            return false;
+
+        jsonLock.unlock(); // Force unlock json mutex
+        UpdateMapConfigPtr(id, std::move(config));
+        return true;
     }
-    catch (const json::parse_error& e) {
-     // Triggered by invalid JSON syntax (e.g., missing quotes or trailing commas)
-        std::cerr << "JSON Syntax Error: " << e.what() << '\n'
-            << "Byte position of error: " << e.byte << '\n';
-        return false;
-    }
-    catch (const json::out_of_range& e) {
-     // Triggered when .at("key") cannot find the requested key
-        std::cerr << "Missing Key Error: " << e.what() << '\n';
-        return false;
-    }
-    catch (const json::type_error& e) {
-     // Triggered when the JSON value type doesn't match the C++ type
-        std::cerr << "Type Mismatch Error: " << e.what() << '\n';
-        return false;
-    }
-    catch (const json::exception& e) {
-     // Catch-all for any other nlohmann::json error
-        std::cerr << "General JSON Error: " << e.what() << '\n';
-        return false;
-    }
-    catch (const std::exception& e)
+    catch (...)
     {
-        std::cerr << "Exception: " << e.what() << '\n';
+        HandleExceptions();
         return false;
     }
-    jsonLock.unlock(); // Force unlock json mutex
-    UpdateMapConfigPtr(id, std::move(config));
-    return true;
 }
 
 void GuildRegistry::UpdateJson(json& json, dpp::snowflake id, const Config& config) const

@@ -36,17 +36,25 @@ public:
 
 	ConfigPtr Get(dpp::snowflake guildId) const; // Return guild data given inputted guild id
 	const auto& GetAll() const { return mGuildIdToConfigMap; } // TODO: is this thread safe?
-	void AddGuild(dpp::snowflake event); // Add guild to JSON file and map
-	bool UpdateGuild(dpp::snowflake id, Config config); // Update config values for guild
+	bool AddGuild(dpp::snowflake id, Config config);    // Add guild to JSON file and map
+	bool UpdateGuild(dpp::snowflake id, Config config); // Add guild & check for existing guild id
 
 private:
 	std::unique_ptr<const Mailer::IMailer> AllocateMailer(const json& guildJson, Mailer::Type type) const;
 	dpp::snowflake ConvertJsonId(const json& jsonItem) const;
 
+	bool AddGuildConfig(dpp::snowflake id, Config config); // Private add guild member
+
+	// UpdateGuild Helpers
+	void UpdateJson(json& json, dpp::snowflake id, const Config& config) const; // Update json object with new config values
+	void UpdateJsonMailerCases(json& guild, const Config& config) const; // Updating json object case basis for each IMailer child type
+	bool WriteToConfigFile(json& configJson) const; // Write json file updates to disk
+	void UpdateMapConfigPtr(dpp::snowflake id, Config config); // Allocate config unique ptr and swap into map
+
 private:
 	bool mFileStatus;
 	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;
-	mutable std::mutex mMapMutex; // Lock when accessing mGuildIdToConfigMap
+	mutable std::mutex mMapMutex;  // Lock when accessing mGuildIdToConfigMap
 	mutable std::mutex mJsonMutex; // Lock when reading and writing to json file
 };
 

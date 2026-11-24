@@ -8,36 +8,7 @@
 
 #include "EnvLoader.h"
 
-// DEBUG:
-
-static inline void HandleExceptions() // Json exception catcher
-{
-    try
-    {
-        throw;
-    }
-    catch (const json::parse_error& e) {
-     // Triggered by invalid JSON syntax (e.g., missing quotes or trailing commas)
-        std::cerr << "JSON Syntax Error: " << e.what() << '\n'
-            << "Byte position of error: " << e.byte << '\n';
-    }
-    catch (const json::out_of_range& e) {
-     // Triggered when .at("key") cannot find the requested key
-        std::cerr << "Missing Key Error: " << e.what() << '\n';
-    }
-    catch (const json::type_error& e) {
-     // Triggered when the JSON value type doesn't match the C++ type
-        std::cerr << "Type Mismatch Error: " << e.what() << '\n';
-    }
-    catch (const json::exception& e) {
-     // Catch-all for any other nlohmann::json error
-        std::cerr << "General JSON Error: " << e.what() << '\n';
-    }
-    catch (const std::exception& e)
-    {
-        std::cerr << "Exception: " << e.what() << '\n';
-    }
-}
+static inline void HandleExceptions(); // JSON Exception catching
 
 GuildRegistry::GuildRegistry()
     : mFileStatus(true) // Default file loading parameter
@@ -273,4 +244,35 @@ void GuildRegistry::UpdateMapConfigPtr(dpp::snowflake id, Config config)
     auto entry = std::make_shared<const Config>(std::move(config));
     std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock pointer swap
     mGuildIdToConfigMap[id] = std::move(entry);
+}
+
+// ------------------- DEBUG -------------------
+
+static inline void HandleExceptions() // Json exception catcher
+{
+    try
+    {
+        throw;
+    }
+    catch (const json::parse_error& e) {
+     // Triggered by invalid JSON syntax (e.g., missing quotes or trailing commas)
+        std::cerr << "JSON Syntax Error: " << e.what() << '\n'
+            << "Byte position of error: " << e.byte << '\n';
+    }
+    catch (const json::out_of_range& e) {
+     // Triggered when .at("key") cannot find the requested key
+        std::cerr << "Missing Key Error: " << e.what() << '\n';
+    }
+    catch (const json::type_error& e) {
+     // Triggered when the JSON value type doesn't match the C++ type
+        std::cerr << "Type Mismatch Error: " << e.what() << '\n';
+    }
+    catch (const json::exception& e) {
+     // Catch-all for any other nlohmann::json error
+        std::cerr << "General JSON Error: " << e.what() << '\n';
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "Exception: " << e.what() << '\n';
+    }
 }

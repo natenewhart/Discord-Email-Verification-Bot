@@ -5,9 +5,9 @@
 
 # Secrets
 .env
+*.env
 .env.*
 *.env.*
-.json
 
 # User-specific files
 *.rsuser

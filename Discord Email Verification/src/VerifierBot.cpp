@@ -31,7 +31,10 @@ void VerifierBot::OnReady(const dpp::ready_t& event)
 		dpp::slashcommand confirm("confirm", "Enter the code you received by email", mBot.me.id);
 		confirm.add_option(dpp::command_option(dpp::co_string, "code", "The code from your email", true));
 
-		const std::vector<dpp::slashcommand> commands{ verify, confirm };
+		dpp::slashcommand config("config", "Enter config field to change", mBot.me.id);
+		confirm.add_option(dpp::command_option(dpp::co_string, "config field", "The name of config variable to change", true));
+
+		const std::vector<dpp::slashcommand> commands{ verify, confirm, config};
 
 		for (const auto& [guildId, config] : mGuildData.GetAll()) // Add guild commands to each guild
 			mBot.guild_bulk_command_create(commands, dpp::snowflake(guildId));
@@ -43,6 +46,7 @@ void VerifierBot::OnSlashCommand(const dpp::slashcommand_t & event)
 	const std::string name = event.command.get_command_name();
 	if (name == "verify")  HandleVerify(event);
 	if (name == "confirm") HandleConfirm(event);
+	if (name == "config")  HandleConfig(event);
 }
 
 void VerifierBot::HandleVerify(const dpp::slashcommand_t& event)
@@ -147,6 +151,13 @@ void VerifierBot::AddVerifiedRole(const dpp::slashcommand_t& event)
 		//	event.reply("Role added successfully!");
 		//}
 	});
+}
+
+void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
+{
+	// Check if user is admin
+	// case by case update per inputted feild
+	auto fieldName = std::get<std::string>(event.get_parameter("email"));
 }
 
 // ------------------- Helpers -------------------

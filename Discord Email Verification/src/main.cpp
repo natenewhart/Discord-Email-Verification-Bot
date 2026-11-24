@@ -236,6 +236,10 @@ int UpdateTests()
 				&& after.at("guilds").at(key) == value;
 		}
 		Check("every other guild in the file is unchanged", othersUntouched);
+
+		//bool update = registry.UpdateConfigFeild(testId, "allowedDomains", { "fieldTestDomain.domain" });
+		//std::println("Update Field Status = {}", update);
+
 	}
 	catch (const std::exception& e)
 	{
@@ -244,6 +248,7 @@ int UpdateTests()
 	}
 
 	std::cout << "\nPassed: " << gPassed << "   Failed: " << gFailed << std::endl;
+
 	return gFailed == 0 ? 0 : 1;
 }
 

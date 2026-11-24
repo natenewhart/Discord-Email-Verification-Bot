@@ -31,8 +31,11 @@ public:
 	const auto& GetAll() const { return mGuildIdToConfigMap; } // TODO: is this thread safe?
 	bool AddGuild(dpp::snowflake id, Config config);    // Add guild to JSON file and map
 	bool UpdateGuild(dpp::snowflake id, Config config); // Add guild & check for existing guild id
+	bool UpdateConfigFeild(dpp::snowflake id, std::string_view fieldName, const json& fieldValue); // Update specific config field in json file and map
 
 private:
+	ConfigPtr ConstructConfigPtr(const json& guild); // ConfigPtr constructor using json data
+
 	std::unique_ptr<const Mailer::IMailer> AllocateMailer(const json& guildJson, Mailer::Type type) const;
 	dpp::snowflake ConvertJsonId(const json& jsonItem) const;
 

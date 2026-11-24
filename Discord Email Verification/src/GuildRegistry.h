@@ -11,13 +11,6 @@
 #include "Mailer.h"
 using json = nlohmann::json; // TODO: possibly remove this and clean up file
 
-/* Multithread TODO:
-* mutex which locks when pulling from map
-* Map returns shared_ptr copy to Config
-* When updating Config make a copy and then lock only when you std::move the shared ptr data over into the map
-* When updating the map by adding a new guild mutex lock the whole block so that no threads can access map during this duration
-*/
-
 class GuildRegistry
 {
 public:

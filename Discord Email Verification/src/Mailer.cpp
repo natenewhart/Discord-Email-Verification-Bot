@@ -8,8 +8,8 @@
 
 namespace Mailer
 {
-    // ---------------------- General ----------------------
-	namespace // Anonymouse namespace
+    // ------------------------------ General ------------------------------
+	namespace // Anonymous namespace
 	{
 		constexpr std::array scStringToMailerType = // Static array maps "string" -> "Mailer::Type"
 		{
@@ -36,7 +36,7 @@ namespace Mailer
 		}
 	}
 
-    // ---------------------- Console Mailer ----------------------
+    // ------------------------------ Console Mailer ------------------------------
 
 	SendResult Console::Send(const Email& message) const
 	{
@@ -44,7 +44,7 @@ namespace Mailer
 		return { SendStatus::Pass, "" };
 	}
 
-	// ---------------------- SMTP Mailer ----------------------
+	// ------------------------------ SMTP Mailer ------------------------------
 
 	SMTP::SMTP(const std::string& host, unsigned int port, const std::string& username, const std::string& password, const std::string& displayName)
 		: mHost(host)
@@ -76,6 +76,8 @@ namespace Mailer
 			return { SendStatus::ServerError, std::string(err.what()) + " std::exception thrown" };
 		}
 	}
+	
+	// ----------------------------- Getters -----------------------------
 
 	unsigned int SMTP::GetPort() const
 	{
@@ -101,6 +103,8 @@ namespace Mailer
 	{
 		return mDisplayName;
 	}
+
+	// ------------------------------- Helpers -------------------------------
 
 	SendStatus SMTP::ParseErrorNumber(int error) const
 	{

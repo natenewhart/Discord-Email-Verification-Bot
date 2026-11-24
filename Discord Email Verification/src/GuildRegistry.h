@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <dpp/dpp.h>
 
@@ -34,9 +35,9 @@ public:
 	bool GetStatus() const;
 
 	ConfigPtr Get(dpp::snowflake guildId) const; // Return guild data given inputted guild id
-	const auto& GetAll() const { return mGuildIdToConfigMap; }
+	const auto& GetAll() const { return mGuildIdToConfigMap; } // TODO: is this thread safe?
 	void AddGuild(dpp::snowflake event); // Add guild to JSON file and map
-	void UpdateGuild(dpp::snowflake id, const Config& newGuildData);
+	bool UpdateGuild(dpp::snowflake id, Config config); // Update config values for guild
 
 private:
 	std::unique_ptr<const Mailer::IMailer> AllocateMailer(const json& guildJson, Mailer::Type type) const;
@@ -45,6 +46,7 @@ private:
 private:
 	bool mFileStatus;
 	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;
-	std::mutex mMutex;
+	mutable std::mutex mMapMutex; // Lock when accessing mGuildIdToConfigMap
+	mutable std::mutex mJsonMutex; // Lock when reading and writing to json file
 };
 

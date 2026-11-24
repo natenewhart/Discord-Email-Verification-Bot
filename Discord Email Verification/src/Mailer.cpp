@@ -14,7 +14,7 @@ namespace Mailer
 		constexpr std::array scStringToMailerType = // Static array maps "string" -> "Mailer::Type"
 		{
 			std::pair{std::string_view{"console"}, Mailer::Type::Console},
-			std::pair{std::string_view{"smtp"}, Mailer::Type::SMTP}
+			std::pair{std::string_view{"smtp"},    Mailer::Type::SMTP}
 		};
 	}
 	Type StringToType(std::string_view type) // Use scStringToMailerType map to return Type enumerate from string
@@ -26,6 +26,14 @@ namespace Mailer
 		}
 
 		throw std::invalid_argument("Unknown mailer type: " + std::string(type));
+	}
+
+	std::string TypeToString(Type type)
+	{
+		for (const auto& [name, value] : scStringToMailerType)
+		{
+			if (value == type) return std::string(name);
+		}
 	}
 
     // ---------------------- Console Mailer ----------------------
@@ -67,6 +75,31 @@ namespace Mailer
 		{
 			return { SendStatus::ServerError, std::string(err.what()) + " std::exception thrown" };
 		}
+	}
+
+	unsigned int SMTP::GetPort() const
+	{
+		return mPort;
+	}
+
+	std::string SMTP::GetHost() const
+	{
+		return mHost;
+	}
+
+	std::string SMTP::GetUsername() const
+	{
+		return mUsername;
+	}
+
+	std::string SMTP::GetPassword() const
+	{
+		return mPassword;
+	}
+
+	std::string SMTP::GetDisplayName() const
+	{
+		return mDisplayName;
 	}
 
 	SendStatus SMTP::ParseErrorNumber(int error) const

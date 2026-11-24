@@ -23,6 +23,7 @@ namespace Mailer
 		SMTP
 	};
 	Type StringToType(std::string_view type); // Convert mailer type string to type [EX: "smtp" -> Type::SMTP]
+	std::string TypeToString(Type type);
 
 	struct Email
 	{
@@ -68,6 +69,14 @@ namespace Mailer
 			 const std::string& password, const std::string& displayName = "");
 
 		SendResult Send(const Email& message) const override;
+
+		// Getters
+		unsigned int GetPort() const;
+		std::string  GetHost() const;
+		std::string  GetUsername() const;
+		std::string  GetPassword() const;
+		std::string  GetDisplayName() const;
+
 	private:
 		SendStatus ParseErrorNumber(int error) const; // Return correct send status based on SMTP error number
 

@@ -1,7 +1,7 @@
 #include "VerifierBot.h"
 
 VerifierBot::VerifierBot()
-	: mStatus(Env::load() && mGuildData.GetStatus())
+	: mStatus(mGuildData.GetStatus())
 	, mBot(Env::getVar("BOT_TOKEN"))
 {
 	mBot.on_log(dpp::utility::cout_logger());
@@ -31,8 +31,10 @@ void VerifierBot::OnReady(const dpp::ready_t& event)
 		dpp::slashcommand confirm("confirm", "Enter the code you received by email", mBot.me.id);
 		confirm.add_option(dpp::command_option(dpp::co_string, "code", "The code from your email", true));
 
-		mBot.guild_bulk_command_create({ verify, confirm }, // TODO: change this for official launch
-									   dpp::snowflake(Env::getVar("GUILD_ID")));
+		const std::vector<dpp::slashcommand> commands{ verify, confirm };
+
+		for (const auto& [guildId, config] : mGuildData.GetAll()) // Add guild commands to each guild
+			mBot.guild_bulk_command_create(commands, dpp::snowflake(guildId));
 	}
 }
 

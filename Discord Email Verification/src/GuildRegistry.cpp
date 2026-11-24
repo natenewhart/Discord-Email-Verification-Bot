@@ -68,7 +68,7 @@ bool GuildRegistry::UpdateGuild(dpp::snowflake id, Config config)
     return AddGuildConfig(id, std::move(config));
 }
 
-bool GuildRegistry::UpdateConfigFeild(dpp::snowflake id, std::string_view fieldName, const json& fieldValue)
+bool GuildRegistry::UpdateConfigFeild(dpp::snowflake id, std::string_view fieldName, std::string fieldValue)
 {
     { // Check missing ids
         std::lock_guard<std::mutex> mapLock(mMapMutex);
@@ -92,9 +92,19 @@ bool GuildRegistry::UpdateConfigFeild(dpp::snowflake id, std::string_view fieldN
         if (guild.find(fieldName) == guild.end()) // Field valid name check
             return false;
 
-        // TODO: verify value type here (exception does catch?)
+        json parsedValue;
+        if (fieldName == "allowedDomains")
+        {
+            parsedValue = json::parse(fieldValue, nullptr, false); // List case
+            if (parsedValue.is_discarded()) // Single domain case
+            {
+                parsedValue = std::vector<std::string>{ fieldValue };
+            }
+        }
+        else parsedValue = fieldValue; // Defualt string case
 
-        guild[fieldName] = fieldValue; // Set new field value
+        guild[fieldName] = parsedValue; // Set new field value
+
         
         if (!WriteToConfigFile(configJson)) return false;
         jsonLock.unlock(); // Unlock after update to disk

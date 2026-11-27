@@ -54,19 +54,19 @@ GuildRegistry::ConfigPtr GuildRegistry::Get(dpp::snowflake guildId) const
 	return mGuildIdToConfigMap.at(guildId);
 }
 
-bool GuildRegistry::AddGuild(dpp::snowflake id, Config config)
-{
-    return AddGuildConfig(id, std::move(config));
-}
-
-bool GuildRegistry::UpdateGuild(dpp::snowflake id, Config config)
-{
-    { // Check missing ids
-        std::lock_guard<std::mutex> mapLock(mMapMutex);
-        if (mGuildIdToConfigMap.find(id) == mGuildIdToConfigMap.end()) return false;
-    }
-    return AddGuildConfig(id, std::move(config));
-}
+//bool GuildRegistry::AddGuild(dpp::snowflake id, Config config)
+//{
+//    return AddGuildConfig(id, std::move(config));
+//}
+//
+//bool GuildRegistry::UpdateGuild(dpp::snowflake id, Config config)
+//{
+//    { // Check missing ids
+//        std::lock_guard<std::mutex> mapLock(mMapMutex);
+//        if (mGuildIdToConfigMap.find(id) == mGuildIdToConfigMap.end()) return false;
+//    }
+//    return AddGuildConfig(id, std::move(config));
+//}
 
 bool GuildRegistry::UpdateConfigFeild(dpp::snowflake id, std::string_view fieldName, std::string fieldValue)
 {
@@ -95,13 +95,12 @@ bool GuildRegistry::UpdateConfigFeild(dpp::snowflake id, std::string_view fieldN
         json parsedValue;
         if (fieldName == "allowedDomains")
         {
-            parsedValue = json::parse(fieldValue, nullptr, false); // List case
+            parsedValue = json::parse(fieldValue, nullptr, false); // Array case ["a.com", "b.com"] 
+            
             if (parsedValue.is_discarded()) // Single domain case
-            {
                 parsedValue = std::vector<std::string>{ fieldValue };
-            }
         }
-        else parsedValue = fieldValue; // Defualt string case
+        else parsedValue = fieldValue; // Default string case
 
         guild[fieldName] = parsedValue; // Set new field value
 
@@ -168,34 +167,34 @@ dpp::snowflake GuildRegistry::ConvertJsonId(const json& jsonItem) const
 
 // --------------------------- AddGuildConfig + Helpers ---------------------------
 
-bool GuildRegistry::AddGuildConfig(dpp::snowflake id, Config config)
-{
-    std::unique_lock<std::mutex> jsonLock(mJsonMutex);
-    std::ifstream file(Env::getVar("CONFIG_FILE"));
-
-    if (!file.is_open())
-    {
-        std::cerr << "Could not open the file!" << std::endl;
-        return false;
-    }
-    try
-    {
-        json configJson = json::parse(file);
-        file.close(); // TODO: is this good practice?
-        UpdateJson(configJson, id, config);
-        if (!WriteToConfigFile(configJson))
-            return false;
-
-        jsonLock.unlock(); // Force unlock json mutex
-        UpdateMapConfigPtr(id, std::move(config));
-        return true;
-    }
-    catch (...)
-    {
-        HandleExceptions();
-        return false;
-    }
-}
+//bool GuildRegistry::AddGuildConfig(dpp::snowflake id, Config config)
+//{
+//    std::unique_lock<std::mutex> jsonLock(mJsonMutex);
+//    std::ifstream file(Env::getVar("CONFIG_FILE"));
+//
+//    if (!file.is_open())
+//    {
+//        std::cerr << "Could not open the file!" << std::endl;
+//        return false;
+//    }
+//    try
+//    {
+//        json configJson = json::parse(file);
+//        file.close(); // TODO: is this good practice?
+//        UpdateJson(configJson, id, config);
+//        if (!WriteToConfigFile(configJson))
+//            return false;
+//
+//        jsonLock.unlock();
+//        UpdateMapConfigPtr(id, std::move(config));
+//        return true;
+//    }
+//    catch (...)
+//    {
+//        HandleExceptions();
+//        return false;
+//    }
+//}
 
 void GuildRegistry::UpdateJson(json& json, dpp::snowflake id, const Config& config) const
 {
@@ -234,7 +233,7 @@ void GuildRegistry::UpdateJsonMailerCases(json& guild, const Config& config) con
 
 bool GuildRegistry::WriteToConfigFile(json& configJson) const
 {
-    std::string updatedFile = configJson.dump(4) + '\n'; // Dump to string before writing to file
+    std::string fileStr = configJson.dump(4) + '\n'; // Convert JSON data to string
 
     std::ofstream outputFile(Env::getVar("CONFIG_FILE"), std::ios::binary);
     if (!outputFile.is_open())
@@ -242,7 +241,7 @@ bool GuildRegistry::WriteToConfigFile(json& configJson) const
         std::cerr << "Could not open file for writing!\n";
         return false;
     }
-    outputFile.write(updatedFile.data(), updatedFile.size()); // Single write operation
+    outputFile.write(fileStr.data(), fileStr.size());
 
     bool success = outputFile.good(); // I/O Error check
     outputFile.close();

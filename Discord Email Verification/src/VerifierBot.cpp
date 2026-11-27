@@ -37,6 +37,7 @@ void VerifierBot::OnReady(const dpp::ready_t& event)
 
 		const std::vector<dpp::slashcommand> commands{ verify, confirm, config};
 
+		// TODO: bulk command create not per guild; this is placeholder for faster debugging
 		for (const auto& [guildId, _] : mGuildData.GetAll()) // Add guild commands to each guild
 			mBot.guild_bulk_command_create(commands, dpp::snowflake(guildId));
 	}

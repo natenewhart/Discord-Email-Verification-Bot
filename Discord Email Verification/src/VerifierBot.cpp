@@ -25,6 +25,8 @@ void VerifierBot::OnReady(const dpp::ready_t& event)
 {
 	if (dpp::run_once<struct register_bot_commands>())
 	{
+		// TODO: make sure that the verify input has 254 character max or whatever
+		// limit the confirm max to the 6 digit code limit. Also make the constants in Verify.h accessable somehow publicly idk
 		dpp::slashcommand verify("verify", "Enter your email", mBot.me.id);
 		verify.add_option(dpp::command_option(dpp::co_string, "email", "Your email address", true));
 

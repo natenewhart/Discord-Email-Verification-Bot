@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <functional>
 #include <dpp/dpp.h>
 
 #include "Mailer.h"
@@ -32,6 +33,7 @@ public:
 	//bool AddGuild(dpp::snowflake id, Config config);    // One time guild setup; add guild to config json file
 	//bool UpdateGuild(dpp::snowflake id, Config config); // Add guild & check for existing guild id
 	bool UpdateConfigFeild(dpp::snowflake id, std::string_view fieldName, std::string fieldValue); // Update specific config field in json file and map
+	bool UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit);
 
 private:
 	ConfigPtr ConstructConfigPtr(const json& guild); // ConfigPtr constructor using json data

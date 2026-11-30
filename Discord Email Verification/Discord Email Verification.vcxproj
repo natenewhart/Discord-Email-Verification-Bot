@@ -169,6 +169,9 @@
     <ClInclude Include="src\Verify.h" />
     <ClInclude Include="src\VerifierBot.h" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="src\.editorconfig" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

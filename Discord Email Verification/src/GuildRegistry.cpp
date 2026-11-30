@@ -103,10 +103,49 @@ bool GuildRegistry::UpdateConfigFeild(dpp::snowflake id, std::string_view fieldN
         else parsedValue = fieldValue; // Default string case
 
         guild[fieldName] = parsedValue; // Set new field value
-
         
         if (!WriteToConfigFile(configJson)) return false;
         jsonLock.unlock(); // Unlock after update to disk
+
+        configPtr = ConstructConfigPtr(guild); // Construct config object with new json values
+
+        std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
+        mGuildIdToConfigMap[id] = std::move(configPtr);
+
+        return true;
+    }
+    catch (...)
+    {
+        HandleExceptions();
+        return false;
+    }
+}
+
+bool GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
+{
+    // TODO: return failure details
+    { // Check missing ids
+        std::lock_guard<std::mutex> mapLock(mMapMutex);
+        if (mGuildIdToConfigMap.find(id) == mGuildIdToConfigMap.end()) return false;
+    }
+    std::unique_lock<std::mutex> jsonLock(mJsonMutex);
+    std::ifstream file(Env::getVar("CONFIG_FILE"));
+    ConfigPtr configPtr = nullptr;
+
+    if (!file.is_open())
+    {
+        std::cerr << "Could not open the file!" << std::endl;
+        return false;
+    }
+    try
+    {
+        json configJson = json::parse(file);
+        file.close(); // TODO: is this good practice?
+        auto& guild = configJson["guilds"][std::to_string(static_cast<uint64_t>(id))];
+
+        edit(guild); // Edit json object
+
+        if (!WriteToConfigFile(configJson)) return false;
 
         configPtr = ConstructConfigPtr(guild); // Construct config object with new json values
 
@@ -152,7 +191,7 @@ std::unique_ptr<const Mailer::IMailer> GuildRegistry::AllocateMailer(const json&
                 guildJson["mailer"]["host"].get<std::string>(),
                 std::stoul(guildJson["mailer"]["port"].get<std::string>()),
                 guildJson["mailer"]["username"].get<std::string>(),
-                guildJson["mailer"]["passwordEnv"].get<std::string>(),
+                guildJson["mailer"]["password"].get<std::string>(),
                 guildJson["mailer"]["displayName"].get<std::string>()
             );
             break;
@@ -224,7 +263,7 @@ void GuildRegistry::UpdateJsonMailerCases(json& guild, const Config& config) con
         guild["mailer"]["host"] = mailer->GetHost();
         guild["mailer"]["port"] = std::to_string(mailer->GetPort());
         guild["mailer"]["username"] = mailer->GetUsername();
-        guild["mailer"]["passwordEnv"] = mailer->GetPassword();
+        guild["mailer"]["password"] = mailer->GetPassword();
         guild["mailer"]["displayName"] = mailer->GetDisplayName();
         break;
     }

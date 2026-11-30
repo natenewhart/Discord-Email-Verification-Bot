@@ -54,7 +54,7 @@
 
 int BotMain()
 {
-    if (!Env::load()) return -1;
+	if (!Env::load()) return -1;
 
     VerifierBot bot;
     if (!bot.GetStatus()) return -1; // File load check
@@ -169,88 +169,88 @@ namespace
 	}
 }
 
-int UpdateTests()
-{
-	if (!Env::load())
-	{
-		std::cerr << "Could not load .env\n";
-		return 1;
-	}
-
-	try
-	{
-		GuildRegistry registry;
-		if (!registry.GetStatus())
-		{
-			std::cerr << "Registry failed to load the config file\n";
-			return 1;
-		}
-
-		const dpp::snowflake testId(kTestGuildId);
-		if (!registry.Get(testId))
-		{
-			std::cerr << "Test guild " << kTestIdText << " isn't in the config file. Add the test entry first.\n";
-			return 1;
-		}
-
-		const json before = ReadConfigFile();
-
-		std::cout << "=== Starting state ===" << std::endl;
-		Check("test guild loaded with the entry's values", IsOriginal(registry.Get(testId)));
-
-		std::cout << "\n=== Unknown guild ===" << std::endl;
-		Check("update of an unknown guild returns false",
-			  !registry.UpdateGuild(dpp::snowflake(kMissingId), MakeConsoleConfig()));
-
-		std::cout << "\n=== Console -> SMTP ===" << std::endl;
-		Check("update to SMTP returns true", registry.UpdateGuild(testId, MakeSmtpConfig()));
-		Check("memory reflects the SMTP update", IsUpdated(registry.Get(testId)));
-		{
-			GuildRegistry reloaded; // A fresh registry reads the file from disk
-			Check("reloaded registry loads", reloaded.GetStatus());
-			Check("file on disk reflects the SMTP update", IsUpdated(reloaded.Get(testId)));
-		}
-
-		std::cout << "\n=== SMTP -> Console ===" << std::endl;
-		Check("update back to console returns true", registry.UpdateGuild(testId, MakeConsoleConfig()));
-		Check("memory reflects the console update", IsOriginal(registry.Get(testId)));
-
-		const json after = ReadConfigFile();
-		const json& mailerJson = after.at("guilds").at(kTestIdText).at("mailer");
-		Check("old SMTP keys were removed from the file",
-			  !mailerJson.contains("host") && !mailerJson.contains("port")
-			  && !mailerJson.contains("username") && !mailerJson.contains("passwordEnv")
-			  && !mailerJson.contains("displayName"));
-		{
-			GuildRegistry reloaded;
-			Check("file on disk reflects the console update", IsOriginal(reloaded.Get(testId)));
-		}
-
-		std::cout << "\n=== Other entries ===" << std::endl;
-		bool othersUntouched = after.at("guilds").size() == before.at("guilds").size();
-		for (const auto& [key, value] : before.at("guilds").items())
-		{
-			if (key == kTestIdText) continue;
-			othersUntouched = othersUntouched
-				&& after.at("guilds").contains(key)
-				&& after.at("guilds").at(key) == value;
-		}
-		Check("every other guild in the file is unchanged", othersUntouched);
-
-		//bool update = registry.UpdateConfigFeild(testId, "allowedDomains", { "fieldTestDomain.domain" });
-		//std::println("Update Field Status = {}", update);
-
-	}
-	catch (const std::exception& e)
-	{
-		std::cerr << "Test aborted by exception: " << e.what() << '\n';
-		return 1;
-	}
-
-	std::cout << "\nPassed: " << gPassed << "   Failed: " << gFailed << std::endl;
-
-	return gFailed == 0 ? 0 : 1;
-}
+//int UpdateTests()
+//{
+//	if (!Env::load())
+//	{
+//		std::cerr << "Could not load .env\n";
+//		return 1;
+//	}
+//
+//	try
+//	{
+//		GuildRegistry registry;
+//		if (!registry.GetStatus())
+//		{
+//			std::cerr << "Registry failed to load the config file\n";
+//			return 1;
+//		}
+//
+//		const dpp::snowflake testId(kTestGuildId);
+//		if (!registry.Get(testId))
+//		{
+//			std::cerr << "Test guild " << kTestIdText << " isn't in the config file. Add the test entry first.\n";
+//			return 1;
+//		}
+//
+//		const json before = ReadConfigFile();
+//
+//		std::cout << "=== Starting state ===" << std::endl;
+//		Check("test guild loaded with the entry's values", IsOriginal(registry.Get(testId)));
+//
+//		std::cout << "\n=== Unknown guild ===" << std::endl;
+//		Check("update of an unknown guild returns false",
+//			  !registry.UpdateGuild(dpp::snowflake(kMissingId), MakeConsoleConfig()));
+//
+//		std::cout << "\n=== Console -> SMTP ===" << std::endl;
+//		Check("update to SMTP returns true", registry.UpdateGuild(testId, MakeSmtpConfig()));
+//		Check("memory reflects the SMTP update", IsUpdated(registry.Get(testId)));
+//		{
+//			GuildRegistry reloaded; // A fresh registry reads the file from disk
+//			Check("reloaded registry loads", reloaded.GetStatus());
+//			Check("file on disk reflects the SMTP update", IsUpdated(reloaded.Get(testId)));
+//		}
+//
+//		std::cout << "\n=== SMTP -> Console ===" << std::endl;
+//		Check("update back to console returns true", registry.UpdateGuild(testId, MakeConsoleConfig()));
+//		Check("memory reflects the console update", IsOriginal(registry.Get(testId)));
+//
+//		const json after = ReadConfigFile();
+//		const json& mailerJson = after.at("guilds").at(kTestIdText).at("mailer");
+//		Check("old SMTP keys were removed from the file",
+//			  !mailerJson.contains("host") && !mailerJson.contains("port")
+//			  && !mailerJson.contains("username") && !mailerJson.contains("password")
+//			  && !mailerJson.contains("displayName"));
+//		{
+//			GuildRegistry reloaded;
+//			Check("file on disk reflects the console update", IsOriginal(reloaded.Get(testId)));
+//		}
+//
+//		std::cout << "\n=== Other entries ===" << std::endl;
+//		bool othersUntouched = after.at("guilds").size() == before.at("guilds").size();
+//		for (const auto& [key, value] : before.at("guilds").items())
+//		{
+//			if (key == kTestIdText) continue;
+//			othersUntouched = othersUntouched
+//				&& after.at("guilds").contains(key)
+//				&& after.at("guilds").at(key) == value;
+//		}
+//		Check("every other guild in the file is unchanged", othersUntouched);
+//
+//		//bool update = registry.UpdateConfigFeild(testId, "allowedDomains", { "fieldTestDomain.domain" });
+//		//std::println("Update Field Status = {}", update);
+//
+//	}
+//	catch (const std::exception& e)
+//	{
+//		std::cerr << "Test aborted by exception: " << e.what() << '\n';
+//		return 1;
+//	}
+//
+//	std::cout << "\nPassed: " << gPassed << "   Failed: " << gFailed << std::endl;
+//
+//	return gFailed == 0 ? 0 : 1;
+//}
 
 int main()
 {

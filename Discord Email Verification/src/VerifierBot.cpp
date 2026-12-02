@@ -200,9 +200,9 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
 	if (sub.name == "role")
 	{
 		dpp::snowflake roleId = sub.get_value<dpp::snowflake>(0);
-		const bool updated = mGuildData.UpdateConfig(event.command.guild_id, [&roleId](json& guild) {guild.at("verifiedRoleId") = std::to_string(static_cast<uint64_t>(roleId)); });
+		auto results = mGuildData.UpdateConfig(event.command.guild_id, [&roleId](json& guild) {guild.at("verifiedRoleId") = std::to_string(static_cast<uint64_t>(roleId)); });
 
-		event.reply(dpp::message(updated
+		event.reply(dpp::message((results == GuildRegistry::UpdateResults::Pass)
 			? "Verified role set to <@&" + std::to_string(static_cast<uint64_t>(roleId)) + ">."
 			: "Couldn't update the verified role. Check the bot logs.")
 			.set_flags(dpp::m_ephemeral));
@@ -228,9 +228,9 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
 		}
 
 		// UpdateConfigFeild parses allowedDomains as a JSON array
-		const bool updated = mGuildData.UpdateConfig(event.command.guild_id, [&domainList](json& guild) {guild.at("allowedDomains") = domainList; });
+		auto results = mGuildData.UpdateConfig(event.command.guild_id, [&domainList](json& guild) {guild.at("allowedDomains") = domainList; });
 
-		event.reply(dpp::message(updated
+		event.reply(dpp::message((results == GuildRegistry::UpdateResults::Pass)
 			? "Allowed domains set to: " + joinStrings(domainList)
 			: "Couldn't update the allowed domains. Check the bot logs.")
 			.set_flags(dpp::m_ephemeral));
@@ -243,9 +243,9 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
 
 		if (type == "console")
 		{
-			const bool updated = mGuildData.UpdateConfig(event.command.guild_id, [](json& guild) { guild["mailer"].clear(); guild["mailer"]["type"] = "console"; });
+			auto results = mGuildData.UpdateConfig(event.command.guild_id, [](json& guild) { guild["mailer"].clear(); guild["mailer"]["type"] = "console"; });
 
-			event.reply(dpp::message(updated
+			event.reply(dpp::message((results == GuildRegistry::UpdateResults::Pass)
 				? "Email mode set to **console**. Verification codes will be printed to the bot's console instead of emailed (testing only)."
 				: "Couldn't update the email mode. Check the bot logs.")
 				.set_flags(dpp::m_ephemeral));
@@ -266,7 +266,7 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
 				else if (opt.name == "display_name") displayName = std::get<std::string>(opt.value);
 			}
 
-			const bool updated = mGuildData.UpdateConfig(event.command.guild_id,
+			auto results = mGuildData.UpdateConfig(event.command.guild_id,
 			[&host, &port, &username, &password, &displayName](json& guild)
 			{
 				guild["mailer"]["type"] = "smtp";
@@ -278,7 +278,7 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
 				guild["mailer"]["displayName"] = displayName;
 			});
 
-			event.reply(dpp::message(updated
+			event.reply(dpp::message((results == GuildRegistry::UpdateResults::Pass)
 				? "Email mode set to **SMTP**. Sending from `" + username + "` via `" + host + ":" + std::to_string(port) + "`."
 				: "Couldn't update the email settings. Check the bot logs.")
 				.set_flags(dpp::m_ephemeral));

@@ -70,7 +70,7 @@ GuildRegistry::ConfigPtr GuildRegistry::Get(dpp::snowflake guildId) const
 
 bool GuildRegistry::UpdateConfigFeild(dpp::snowflake id, std::string_view fieldName, std::string fieldValue)
 {
-    { // Check missing ids
+    { // Guilds without configs can't use config
         std::lock_guard<std::mutex> mapLock(mMapMutex);
         if (mGuildIdToConfigMap.find(id) == mGuildIdToConfigMap.end()) return false;
     }
@@ -121,12 +121,12 @@ bool GuildRegistry::UpdateConfigFeild(dpp::snowflake id, std::string_view fieldN
     }
 }
 
-bool GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
+GuildRegistry::UpdateResults GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
     // TODO: return failure details
     { // Check missing ids
         std::lock_guard<std::mutex> mapLock(mMapMutex);
-        if (mGuildIdToConfigMap.find(id) == mGuildIdToConfigMap.end()) return false;
+        if (mGuildIdToConfigMap.find(id) == mGuildIdToConfigMap.end()) return UpdateResults::GuildIdNotFound;
     }
     std::unique_lock<std::mutex> jsonLock(mJsonMutex);
     std::ifstream file(Env::getVar("CONFIG_FILE"));
@@ -135,7 +135,7 @@ bool GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(jso
     if (!file.is_open())
     {
         std::cerr << "Could not open the file!" << std::endl;
-        return false;
+        return UpdateResults::FileReadFailure;
     }
     try
     {
@@ -145,19 +145,19 @@ bool GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(jso
 
         edit(guild); // Edit json object
 
-        if (!WriteToConfigFile(configJson)) return false;
+        if (!WriteToConfigFile(configJson)) return UpdateResults::FileWriteFailure;
 
         configPtr = ConstructConfigPtr(guild); // Construct config object with new json values
 
         std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
         mGuildIdToConfigMap[id] = std::move(configPtr);
 
-        return true;
+        return UpdateResults::Pass;
     }
     catch (...)
     {
         HandleExceptions();
-        return false;
+        return UpdateResults::JsonException;
     }
 }
 

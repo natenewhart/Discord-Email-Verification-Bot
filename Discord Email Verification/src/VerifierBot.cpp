@@ -262,6 +262,7 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	{
 		SMTPInput smtp = parseSMTPInput(sub);
 		if (!smtp.port) smtp.port = 587; // Default port if not provided
+		if (!smtp.displayName) smtp.displayName = "Discord Bot"; // Default display name if not provided
 		auto results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields, &sub, &smtp](json& guild)
 		{
 			setBaseFields(guild);

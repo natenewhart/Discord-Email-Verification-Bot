@@ -133,33 +133,43 @@ Verify::SubmissionResults Verify::VerifyEmail(const std::vector<std::string>& va
 	if (email.empty() || email.size() > scMaxEmailLength)
 		return SubmissionResults::EmailNameError;
 
-	int atCount = 0;
-	for (unsigned char c : email)
-	{
-		if (c == '@') atCount++;
+	const size_t split = email.find('@');
+	if (split == std::string::npos || email.find('@', split + 1) != std::string::npos)
+		return SubmissionResults::EmailNameError; // Exactly one '@'
 
-		bool passed = std::isalnum(c) || c == '@' || c == '.' || c == '_' || c == '+' || c == '-';
-		if (!passed) return SubmissionResults::EmailNameError; // Only allowed characters
-	}
-	if (atCount != 1)
-		return SubmissionResults::EmailNameError; // Only one at symbol allowed
-
-	size_t split = email.find('@');
-	if (split == 0)
-		return SubmissionResults::EmailNameError; // If email has no username
+	if (!IsValidUsername(email.substr(0, split))) // Validate email username characters
+		return SubmissionResults::EmailNameError;
 
 	std::string domain = email.substr(split + 1);
 	domain = ToLower(domain);
 
-	if (!IsValidDomain(validDomains, domain))
-		return SubmissionResults::EmailDomainError; // Wrong domain
+	if (!IsAllowedDomain(validDomains, domain))     // Check if input domain matches with list
+		return SubmissionResults::EmailDomainError; 
 
 	return SubmissionResults::Pass;
 }
 
-bool Verify::IsValidDomain(const std::vector<std::string>& validDomains, std::string_view domain) const
+bool Verify::IsValidUsername(const std::string& username)
 {
-	for (auto validDomain : validDomains)
+	if (username.empty() || username.size() > cMaxLocalPartLength) return false;
+	if (username.front() == '.' || username.back() == '.')         return false; // No leading/trailing dot
+
+	char prev = '\0';
+	for (char ch : username)
+	{
+		unsigned char c = static_cast<unsigned char>(ch);
+		bool allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') // Verify only allowed characters (strict)
+					|| c == '.' || c == '_' || c == '+' || c == '-';
+		if (!allowed)                return false;
+		if (c == '.' && prev == '.') return false; // No ".."
+		prev = ch;
+	}
+	return true;
+}
+
+bool Verify::IsAllowedDomain(const std::vector<std::string>& validDomains, std::string_view domain)
+{
+	for (const auto& validDomain : validDomains)
 	{
 		if (domain == validDomain) return true;
 	}

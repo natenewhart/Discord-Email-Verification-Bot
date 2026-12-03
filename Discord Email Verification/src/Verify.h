@@ -62,8 +62,10 @@ private:
 	bool RemoveUserFromQueue(tUserId userId); // Move item in queue to the back of the queue
 
 	SubmissionResults VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const;
-	bool IsValidDomain(const std::vector<std::string>& validDomains, std::string_view domain) const;
+	static bool IsValidUsername(const std::string& username); // Checks if the username is valid based on safety ruleset
+	static bool IsAllowedDomain(const std::vector<std::string>& validDomains, std::string_view domain); // Checks if the inputted domain is on the list of validDomains
 
+    // String parsing helper functions
 	static std::string ToUpper(std::string str);
 	static std::string ToLower(std::string str); // TODO: make these void and edit the string not copy
 	// TODO: one string parser header library used for both env loader and for verify
@@ -75,6 +77,7 @@ private:
 	std::mutex mMutex;
 
 	// TODO: location of constexpr's maybe in nameesapce
+	static constexpr size_t cMaxLocalPartLength = 64; // RFC 5321
 	static constexpr size_t scMaxEmailLength = 254; // Practical email length limit
 	static constexpr size_t scCodeLength     = 6; // Length of hexadecimal verification code (must be in range [1, 16])
 	static constexpr size_t scMaxConfirmationAttempts = 5;

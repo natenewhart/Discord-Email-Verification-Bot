@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 #include <nlohmann/json.hpp>
+#include <stdexcept>
 #include "ConfigKeys.h"
 
 #include "EnvLoader.h"
@@ -146,15 +147,16 @@ std::unique_ptr<const Mailer::IMailer> GuildRegistry::AllocateMailer(const json&
         {
             return std::make_unique<Mailer::SMTP>
             (
-                guildJson[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cHost].get<std::string>(),
-                std::stoul(guildJson[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPort].get<std::string>()),
-                guildJson[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cUsername].get<std::string>(),
-                guildJson[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPassword].get<std::string>(),
-                guildJson[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cDisplayName].get<std::string>()
+                guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cHost).get<std::string>(),
+                std::stoul(guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cPort).get<std::string>()),
+                guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cUsername).get<std::string>(),
+                guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cPassword).get<std::string>(),
+                guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cDisplayName).get<std::string>()
             );
             break;
         }
     }
+    throw std::invalid_argument("AllocateMailer: unknown mailer type " + std::to_string(static_cast<int>(type)));
 }
 
 dpp::snowflake GuildRegistry::ConvertJsonId(const json& jsonItem) const

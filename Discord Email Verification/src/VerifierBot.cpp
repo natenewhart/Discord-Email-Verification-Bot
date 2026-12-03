@@ -293,10 +293,10 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event, const GuildRegi
 	dpp::command_interaction cmd = event.command.get_command_interaction();
 	auto& sub = cmd.options[0];   // the sub command they picked
 
-	if (sub.name == CommandNames::Config::cRole)    { HandleConfigRole(event, sub); return;  }
-	if (sub.name == CommandNames::Config::cDomains) { HandleConfigDomains(event, sub); return; }
-	if (sub.name == CommandNames::Config::cEmail)   { HandleConfigEmail(event, sub); return; }
-	if (sub.name == CommandNames::Config::cShow)    { HandleConfigShow(event, guild); return; }
+	if (sub.name == CommandNames::Config::cRole)    { HandleConfigRole   (event, sub);        return;  }
+	if (sub.name == CommandNames::Config::cDomains) { HandleConfigDomains(event, sub);        return; }
+	if (sub.name == CommandNames::Config::cEmail)   { HandleConfigEmail  (event, sub, guild); return; }
+	if (sub.name == CommandNames::Config::cShow)    { HandleConfigShow   (event, guild);      return; }
 
 	else event.reply(dpp::message("Unknown subcommand.").set_flags(dpp::m_ephemeral)); // Fallback reply
 }
@@ -323,7 +323,7 @@ void VerifierBot::HandleConfigDomains(const dpp::slashcommand_t& event, dpp::com
 }
 
 
-void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::command_data_option& sub)
+void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::command_data_option& sub, const GuildRegistry::ConfigPtr& guild)
 {
 	std::string type;
 	for (const auto& opt : sub.options)
@@ -337,6 +337,17 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 	else if (type == CommandNames::Config::Email::cSMTP)
 	{
 		SMTPInput smtp = parseSMTPInput(sub);
+
+		if (guild->mailerType == Mailer::Type::Console) // Make certain fields required if switching from console to smtp mailer
+		{
+			if (!smtp.host || !smtp.username || !smtp.password)
+			{
+				event.reply(dpp::message("Missing required SMTP fields. Host, username, and password are required when switching from Console to SMTP email mode.")
+							.set_flags(dpp::m_ephemeral));
+				return;
+			}
+		}
+
 		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&smtp](json& guild)
 		{
 			setGuildJsonSMTPMembers(guild, smtp);

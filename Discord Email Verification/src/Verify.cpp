@@ -5,10 +5,16 @@
 
 Verify::SubmissionResults Verify::SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email, std::string& outCode)
 {
-	std::lock_guard<std::mutex> lock(mMutex);
+	// Validate email first
+	email = TrimString(std::move(email));
+	auto emailResults = VerifyEmail(validDomains, email);
+	if (emailResults != SubmissionResults::Pass) return emailResults; // Return error value from email verification
 
+	// Lock and remove expired submissions
+	std::lock_guard<std::mutex> lock(mMutex);
 	RemoveExpiredSubmissionsLocked();
-	if (IsSubmittedLocked(userId))
+
+	if (IsSubmittedLocked(userId)) // Overwrite user's old verification data if they try again
 	{
 		auto now = std::chrono::steady_clock::now();
 		if (now - mUserIdToVerificationData[userId].timestamp < scSubmissionCooldown) // Cooldown failure
@@ -16,11 +22,6 @@ Verify::SubmissionResults Verify::SubmitUser(const std::vector<std::string>& val
 		
 		RemoveUserLocked(userId); // Overwrite user when they double submit
 	}
-
-	// TODO: email cooldown doesnt apply if verification doesnt work; cooldown is only applied if you successfully submitted
-	email = TrimString(email);
-	auto emailResults = VerifyEmail(validDomains, email);
-	if (emailResults != SubmissionResults::Pass) return emailResults; // Return error value from email verification
 
 	AddUserLocked(userId, email);
 	outCode = mUserIdToVerificationData[userId].verificationCode;
@@ -42,7 +43,7 @@ Verify::ConfirmationResults Verify::ConfirmUser(tUserId userId, const std::strin
 	}
 
 	mUserIdToVerificationData[userId].confirmationAttempts++;
-	if (mUserIdToVerificationData[userId].confirmationAttempts == scMaxConfirmationAttempts)
+	if (mUserIdToVerificationData[userId].confirmationAttempts >= scMaxConfirmationAttempts)
 	{
 		RemoveUserLocked(userId);
 		return ConfirmationResults::TooManyAttempts;
@@ -176,10 +177,30 @@ bool Verify::IsAllowedDomain(const std::vector<std::string>& validDomains, std::
 	return false;
 }
 
+std::expected<std::vector<std::string>, std::string> Verify::NormalizeAndValidateDomainList(const std::vector<std::string>& rawDomains)
+{
+	if (rawDomains.empty())
+		return std::unexpected("No domains given. Example: school.edu, example.com");
+
+	std::vector<std::string> normalizedDomainList;
+	normalizedDomainList.reserve(rawDomains.size());
+	for (auto domain : rawDomains)
+	{
+		auto normDomain = NormalizeAndValidateDomain(domain);
+		if (!normDomain)
+			return std::unexpected("'" + domain + "' isn't a valid domain. Use the part after the @, like school.edu.");
+
+		// skip duplicates check
+		if (std::find(normalizedDomainList.begin(), normalizedDomainList.end(), *normDomain) == normalizedDomainList.end())
+			normalizedDomainList.push_back(std::move(*normDomain));
+	}
+	return normalizedDomainList;
+}
+
 std::optional<std::string> Verify::NormalizeAndValidateDomain(std::string domain)
 {
 	domain = NormalizeDomain(std::move(domain));
-	if (IsValidDomain(std::move(domain))) return domain;
+	if (IsValidDomain(domain)) return domain;
 	return std::nullopt;
 }
 

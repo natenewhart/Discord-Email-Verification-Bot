@@ -9,6 +9,9 @@
 #include <chrono>
 #include <queue>
 #include <mutex>
+#include <expected>
+#include <optional>
+#include <algorithm>
 
 class Verify
 {
@@ -41,19 +44,24 @@ public:
 	Verify() = default;
 
 	// TODO: clarify this once fineshed
-	/*Verification Pipeline
-	* validDomains vector is not checked inside submit user so the Verify object requires you to have done this safety check yourself.
-	* Verify::NormalizeDomain static method is provided to users so that they can verify that individual domains are compliant
-	*/
 	SubmissionResults SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email, std::string& outCode); // Store user data and generate code for verification return true if user is not in system. If user is already in system return false and fail
 	ConfirmationResults ConfirmUser(tUserId userId, const std::string& code); // Check if the provided code is correct and return true if passed
 	
 	// Getters
 	std::string GetVerificationCode(tUserId userId); // Get the verification code tied to userId
 
-	// Domain Safety Checking
+	/* Domain Safety Checking
+	* validDomains vector is not checked inside submit user so the Verify object requires you to have done this safety check yourself.
+	*
+	* NormalizeAndValidateDomainList:
+	*	This method is provided so users can validate there entire domain list, it normalizes the entire input vector
+	*	It returned std::expected with an error message upon failure
+	*
+	* NormalizeAndValidateDomain:
+	*	static method is provided to users so that they can verify individual domains
+	*/
+	static std::expected<std::vector<std::string>, std::string> NormalizeAndValidateDomainList(const std::vector<std::string>& rawDomains);
 	static std::optional<std::string> NormalizeAndValidateDomain(std::string domain);
-
 
 	// Clean Up
 	bool RemoveUser(tUserId userId); // Remove user return true if user is removed

@@ -17,7 +17,7 @@
 
 namespace Mailer
 {
-	namespace SMTP::Defaults // Defualt values for SMTP mailer
+	namespace Defaults // Defualt values for SMTP mailer
 	{
 		inline constexpr unsigned int cPort = 587;
 		inline constexpr std::string_view cDisplayName = "Mailer";

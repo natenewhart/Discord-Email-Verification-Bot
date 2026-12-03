@@ -106,14 +106,14 @@ static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub) // P
 	SMTPInput input;
 	for (const auto& opt : sub.options) // Iterate over possible sub options
 	{
-		if      (opt.name == CommandNames::SMTPOption::cHost) input.host        = std::get<std::string>(opt.value);
-		else if (opt.name == CommandNames::SMTPOption::cPort) input.port        = std::get<int64_t>    (opt.value);
-		else if (opt.name == CommandNames::SMTPOption::cUsername) input.username    = std::get<std::string>(opt.value);
-		else if (opt.name == CommandNames::SMTPOption::cPassword) input.password    = std::get<std::string>(opt.value);
+		if      (opt.name == CommandNames::SMTPOption::cHost)        input.host        = std::get<std::string>(opt.value);
+		else if (opt.name == CommandNames::SMTPOption::cPort)        input.port        = std::get<int64_t>    (opt.value);
+		else if (opt.name == CommandNames::SMTPOption::cUsername)    input.username	   = std::get<std::string>(opt.value);
+		else if (opt.name == CommandNames::SMTPOption::cPassword)    input.password	   = std::get<std::string>(opt.value);
 		else if (opt.name == CommandNames::SMTPOption::cDisplayName) input.displayName = std::get<std::string>(opt.value);
 	}
 	// Set to defaults
-	if (!input.port)        input.port = Mailer::Defaults::cPort;
+	if (!input.port)        input.port        = Mailer::Defaults::cPort;
 	if (!input.displayName) input.displayName = Mailer::Defaults::cDisplayName;;
 	return input;
 }

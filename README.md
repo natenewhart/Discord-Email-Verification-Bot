@@ -2,7 +2,7 @@
 
 A Discord bot written in C++ that gives a member a role after they prove they own an email address on an approved domain (for example, `@school.edu`).
 
-This is a personal project. The repo is here to show the code, not to be a ready-to-host bot.
+**Want to run your own copy?** See [Running it Yourself](#running-it-yourself)
 
 ## How it works
 
@@ -28,13 +28,13 @@ Each server has its own settings (verified role, allowed domains and mailer), st
 ## Features
 
 - **Settings per server:** each server has its own role, domains and mailer, loaded from `config.json`. Changes made with `/config` are written back to disk.
-- **Swappable mailers:** `Mailer::IMailer` is an interface with two implementations, `SMTP` (real email) and `Console` (prints the code, for testing).
-- **Limits:**
+- **Swappable mailers:** `Mailer::IMailer` is an interface with two implementations, `SMTP` (real email using smtp) and `Console` (prints the code to the console, for testing).
+- **Feature Limits:**
   - Codes expire after 3 minutes.
   - Each user gets 5 confirmation attempts.
   - A user must wait 20 seconds between submissions.
   - Emails are capped at 254 characters.
-- **Thread safety:** guild settings, the config file and pending verifications are protected by mutexes.
+- **Thread safety:** guild settings, the config file and pending verifications are protected by mutexes because discord bot commands are all run on separate threads.
 
 ## Code layout
 
@@ -43,38 +43,42 @@ Each server has its own settings (verified role, allowed domains and mailer), st
 | `main.cpp` | Entry point |
 | `VerifierBot` | Builds the slash commands and handles them |
 | `GuildRegistry` | Loads, edits and saves the per-server config (JSON) |
-| `Verify` | Pending verifications: codes, expiry, cooldowns and attempts |
-| `Mailer` | `IMailer` interface with `SMTP` and `Console` implementations |
+| `Verify` | Standalone email verification class. Handles timeouts, verification attempts, code creation (independent from email sending system) |
+| `Mailer` | `IMailer` interface with `SMTP` and `Console` implementations. Handles all email sending and can be expanded to utilize different email sending formats. |
 | `ConfigKeys.h` | JSON key names as constants |
-| `EnvLoader.h` | Small `.env` loader (`BOT_TOKEN`, `CONFIG_FILE`) |
+| `EnvLoader.h` | Small `.env` loader library (`BOT_TOKEN`, `CONFIG_FILE`) |
 
-## Built with
+## Dependencies
 
-- C++23, Visual Studio
+- C++23, Visual Studio 2026
 - [D++ (DPP)](https://github.com/brainboxdotcc/DPP): Discord API
 - [nlohmann/json](https://github.com/nlohmann/json): config storage
 - [cpp-smtpclient-library](https://github.com/jeremydumais/CPP-SMTPClient-library): sending email
 - vcpkg for dependencies
 
-## Roadmap / TODO
-
-- [ ] Finish `/setup` for first-time server configuration
-- [ ] Register commands globally instead of per guild
-- [ ] Use a button and modal for verification instead of `/verify` and `/confirm`
-- [ ] Don't verify a user who is already verified
-- [ ] Better input validation (empty strings, length limits on command options)
-- [ ] Separate user errors from server and mailer errors in replies
-- [ ] Handle many users verifying at once (rate limiting)
-- [ ] Clean up: remove debug prints, share a string-parsing helper between `Verify` and `EnvLoader`, move SMTP into its own file
-
 ## Running it yourself
 
-You can build and host it, but it isn't set up for that out of the box. You'll need:
-- a Discord bot token
-- a `.env` file with `BOT_TOKEN` and `CONFIG_FILE`
-- a `config.json` with a `guilds` object
-- the vcpkg dependencies above
+If you are interested in hosting this bot and data base on your own system you can do so with some setup beforehand.
 
+### Requirements
+- A Discord bot token
+- The vcpkg dependencies listed [above](dependencies) (or link them yourself after cloning)
+
+### Setup
+1. Clone the repo and open the solution in Visual Studio.
+2. In the project folder (`<solution dir>\Discord Email Verification`), create a `.env` file:
+   ```env
+   BOT_TOKEN=your_bot_token
+   CONFIG_FILE=config.json
+   ```
+3. In the same folder, create the config file named in `CONFIG_FILE`:
+   ```json
+   // in file config.json
+   
+   { "guilds": {} }
+   ```
+4. Build and run, invite the bot to your server, then run `/setup`.
+   
 ## License
 
 MIT. See [LICENSE.txt](LICENSE.txt).

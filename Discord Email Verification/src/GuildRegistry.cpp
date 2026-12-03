@@ -209,4 +209,8 @@ static inline void HandleExceptions() // Json exception catcher
     {
         std::cerr << "Exception: " << e.what() << '\n';
     }
+    catch (...)
+    {
+        std::cerr << "Unknown exception\n";
+    }
 }

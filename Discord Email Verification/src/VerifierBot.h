@@ -18,42 +18,51 @@ public:
 	bool GetStatus() const;
 
 	void Start();
+
 private:
-	void OnGuildCreate(const dpp::guild_create_t& event);
-	void OnGuildDelete(const dpp::guild_delete_t& event);
-	void OnReady(const dpp::ready_t& event);
-
-	// Slash Command Creation
-	dpp::slashcommand BuildHelpCommand()    const;
-	dpp::slashcommand BuildSetupCommand()   const;
-	dpp::slashcommand BuildConfigCommand()  const;
-	dpp::slashcommand BuildVerifyCommand()  const;
-	dpp::slashcommand BuildConfirmCommand() const;
-
-    // Slash Command Operations
+	// ---------------- Events ----------------
+	void OnReady       (const dpp::ready_t& event);
+	void OnGuildCreate (const dpp::guild_create_t& event);
+	void OnGuildDelete (const dpp::guild_delete_t& event);
 	void OnSlashCommand(const dpp::slashcommand_t& event);
 
+	// ---------------- /help ----------------
+	dpp::slashcommand BuildHelpCommand() const;
 	void HandleHelp(const dpp::slashcommand_t& event);
 
+	// ---------------- /setup ----------------
+	dpp::slashcommand BuildSetupCommand() const;
 	void HandleSetup(const dpp::slashcommand_t& event);
-	void HandleConfig(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
-	static std::string DescribeConfigFailure(GuildRegistry::ConfigResult result); // Describe the failure reason of a GuildRegistry::ConfigResult
-	bool ReplyIfConfigFailed(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result, // Event reply if GuildRegistry::ConfigResult isn't Pass
-							 const std::string& failMsg = "");
-	void ReplyConfigResult(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result, // Reply to event with success or failure message based on GuildRegistry::ConfigResult
-						   const std::string& successMsg, const std::string& failMsg = "");
 
+	// ---------------- /config ----------------
+	dpp::slashcommand BuildConfigCommand() const;
+	void HandleConfig       (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
+	void HandleConfigRole   (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
+	void HandleConfigDomains(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
+	void HandleConfigEmail  (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
+	void HandleConfigShow   (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
+
+	// ---------------- /verify ----------------
+	dpp::slashcommand BuildVerifyCommand() const;
 	void HandleVerify(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
-	bool IsVerified  (const dpp::guild_member& member, const GuildRegistry::ConfigPtr& guild) const;
+	bool IsVerified(const dpp::guild_member& member, const GuildRegistry::ConfigPtr& guild) const;
 
+	// ---------------- /confirm ----------------
+	dpp::slashcommand BuildConfirmCommand() const;
 	void HandleConfirm  (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
 	void AddVerifiedRole(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
 
-	// Extra helpers
+	// ---------------- Config result replies (used by /setup and /config) ----------------
+	static std::string DescribeConfigFailure(GuildRegistry::ConfigResult result); // Describe the failure reason of a GuildRegistry::ConfigResult
+	static bool ReplyIfConfigFailed(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result,   // Event reply if GuildRegistry::ConfigResult isn't Pass
+							 const std::string& failMsg = "");
+	static void ReplyConfigResult(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result,   // Reply with success or failure message based on GuildRegistry::ConfigResult
+						   const std::string& successMsg, const std::string& failMsg = "");
+
+    // ---------------- Shared helpers ----------------
+	static bool RequireAdminReply(const dpp::slashcommand_t& event); // Check if user has admin perms and send reply if not (return false if not admin)
 	static std::vector<std::string> ParseDomains(const std::string& domains);
-	static bool RequireAdminReply(const dpp::slashcommand_t& event); // Check if user has admin perms and send discord bot reply if not (return false if not admin)
 	static Mailer::Email ConstructEmail(std::string to, std::string code);
-	//GuildRegistry::ConfigPtr GetGuild(dpp::snowflake id) const;
 
 private:
 	GuildRegistry mGuildRegistry;

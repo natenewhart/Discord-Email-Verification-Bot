@@ -47,8 +47,8 @@
     <ClInclude Include="src\GuildRegistry.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="src\.editorconfig" />
+    <ClInclude Include="src\ConfigKeys.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

@@ -163,14 +163,12 @@
     <ClCompile Include="src\VerifierBot.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\ConfigKeys.h" />
     <ClInclude Include="src\GuildRegistry.h" />
     <ClInclude Include="src\Mailer.h" />
     <ClInclude Include="src\EnvLoader.h" />
     <ClInclude Include="src\Verify.h" />
     <ClInclude Include="src\VerifierBot.h" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="src\.editorconfig" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

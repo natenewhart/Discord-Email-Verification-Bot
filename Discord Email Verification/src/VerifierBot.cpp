@@ -345,7 +345,7 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event, const GuildRegi
 		settings += "Allowed domains: " + (guild->domains.empty()
 										   ? std::string("none")
 										   : joinStrings(guild->domains)) + "\n";
-		settings += "Mailer: " + Mailer::TypeToString(guild->mailerType);
+		settings += "Gmail Type: " + Mailer::TypeToString(guild->mailerType);
 
 		event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
 	}

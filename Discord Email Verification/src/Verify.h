@@ -40,15 +40,22 @@ private:
 public:
 	Verify() = default;
 
-	// Verification Pipeline
+	// TODO: clarify this once fineshed
+	/*Verification Pipeline
+	* validDomains vector is not checked inside submit user so the Verify object requires you to have done this safety check yourself.
+	* Verify::NormalizeDomain static method is provided to users so that they can verify that individual domains are compliant
+	*/
 	SubmissionResults SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email, std::string& outCode); // Store user data and generate code for verification return true if user is not in system. If user is already in system return false and fail
 	ConfirmationResults ConfirmUser(tUserId userId, const std::string& code); // Check if the provided code is correct and return true if passed
 	
 	// Getters
 	std::string GetVerificationCode(tUserId userId); // Get the verification code tied to userId
 
-	// Clean Up
+	// Domain Safety Checking
+	static std::optional<std::string> NormalizeAndValidateDomain(std::string domain);
 
+
+	// Clean Up
 	bool RemoveUser(tUserId userId); // Remove user return true if user is removed
 
 private:
@@ -65,21 +72,31 @@ private:
 	static bool IsValidUsername(const std::string& username); // Checks if the username is valid based on safety ruleset
 	static bool IsAllowedDomain(const std::vector<std::string>& validDomains, std::string_view domain); // Checks if the inputted domain is on the list of validDomains
 
+	// Domain verification helpers
+	static std::string NormalizeDomain(std::string domain);      // Remove white space and force lowercase
+	static bool        IsValidDomain  (std::string_view domain); // Rule set for domain checking, verifies case, character type, and length
+
+
     // String parsing helper functions
 	static std::string ToUpper(std::string str);
 	static std::string ToLower(std::string str); // TODO: make these void and edit the string not copy
 	// TODO: one string parser header library used for both env loader and for verify
-	static void TrimString(std::string& str);
+	static std::string TrimString(std::string str);
 
 private:
 	std::unordered_map<tUserId, UserData> mUserIdToVerificationData; // Maps user IDs to their verification data
 	std::deque<QueueEntry> mTimeQueue; // Queue to track the order of user submissions for verification
 	std::mutex mMutex;
 
-	// TODO: location of constexpr's maybe in nameesapce
-	static constexpr size_t cMaxLocalPartLength = 64; // RFC 5321
-	static constexpr size_t scMaxEmailLength = 254; // Practical email length limit
+	// TODO: relocation of constexpr's maybe in nameesapce
+	// Email length maximums using set RFC limits
+	static constexpr size_t scMaxEmailUsernameLength = 64;
+	static constexpr size_t scMaxEmailLength         = 254; // Practical email length limit
+	static constexpr size_t scMaxDomainLength        = 253; // Maximum length of whole domain
+	static constexpr size_t scMaxDomainLabelLength   = 63;  // Maximum length of labels between each "." in domain (e.g. @domain.edu.com)
+
 	static constexpr size_t scCodeLength     = 6; // Length of hexadecimal verification code (must be in range [1, 16])
+	
 	static constexpr size_t scMaxConfirmationAttempts = 5;
 	static constexpr std::chrono::minutes scVerificationLifetime = std::chrono::minutes(3); // Lifetime of verification code
 	static constexpr std::chrono::seconds scSubmissionCooldown   = std::chrono::seconds(20);

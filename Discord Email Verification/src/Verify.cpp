@@ -18,7 +18,7 @@ Verify::SubmissionResults Verify::SubmitUser(const std::vector<std::string>& val
 	}
 
 	// TODO: email cooldown doesnt apply if verification doesnt work; cooldown is only applied if you successfully submitted
-	TrimString(email);
+	email = TrimString(email);
 	auto emailResults = VerifyEmail(validDomains, email);
 	if (emailResults != SubmissionResults::Pass) return emailResults; // Return error value from email verification
 
@@ -151,7 +151,7 @@ Verify::SubmissionResults Verify::VerifyEmail(const std::vector<std::string>& va
 
 bool Verify::IsValidUsername(const std::string& username)
 {
-	if (username.empty() || username.size() > cMaxLocalPartLength) return false;
+	if (username.empty() || username.size() > scMaxEmailUsernameLength) return false;
 	if (username.front() == '.' || username.back() == '.')         return false; // No leading/trailing dot
 
 	char prev = '\0';
@@ -176,6 +176,52 @@ bool Verify::IsAllowedDomain(const std::vector<std::string>& validDomains, std::
 	return false;
 }
 
+std::optional<std::string> Verify::NormalizeAndValidateDomain(std::string domain)
+{
+	domain = NormalizeDomain(std::move(domain));
+	if (IsValidDomain(std::move(domain))) return domain;
+	return std::nullopt;
+}
+
+std::string Verify::NormalizeDomain(std::string domain)
+{
+	domain = TrimString(std::move(domain));
+
+	// Forgive common admin typos: "@ucsb.edu" and "ucsb.edu."
+	if (!domain.empty() && domain.front() == '@') domain.erase(0, 1);
+	if (!domain.empty() && domain.back() == '.') domain.pop_back();
+
+	return ToLower(domain);
+}
+
+bool Verify::IsValidDomain(std::string_view domain)
+{
+	if (domain.empty() || domain.size() > scMaxDomainLength) return false;
+
+	// Split each dot seperated label
+	size_t labelCount = 0;
+	size_t start = 0;
+	while (start <= domain.size())
+	{
+		size_t end = domain.find('.', start);
+		if (end == std::string_view::npos) end = domain.size();
+
+		std::string_view label = domain.substr(start, end - start);
+		if (label.empty() || label.size() > scMaxDomainLabelLength) return false; // catches ".." and leading '.'
+		if (label.front() == '-' || label.back() == '-')     return false;
+		for (char c : label)
+			if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'))
+				return false;
+
+		++labelCount;
+		start = end + 1;
+	}
+
+	return labelCount >= 2; // Reject bare TLDs like "edu" or "com" (no dot)
+}
+
+// ---------------------- Static String Helpers ----------------------
+
 std::string Verify::ToUpper(std::string str)
 {
 	for (char& c : str)
@@ -190,9 +236,10 @@ std::string Verify::ToLower(std::string str)
 	return str;
 }
 
-void Verify::TrimString(std::string& str)
+std::string Verify::TrimString(std::string str)
 {
 	const char* ws = " \t\r\n";
 	str.erase(0, str.find_first_not_of(ws));
 	str.erase(str.find_last_not_of(ws) + 1);
+	return str;
 }

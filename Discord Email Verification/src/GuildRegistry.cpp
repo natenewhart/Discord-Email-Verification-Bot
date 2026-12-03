@@ -55,6 +55,12 @@ GuildRegistry::ConfigPtr GuildRegistry::Get(dpp::snowflake guildId) const
 	return mGuildIdToConfigMap.at(guildId);
 }
 
+std::unordered_map<dpp::snowflake, GuildRegistry::ConfigPtr> GuildRegistry::GetAll() const
+{
+	std::lock_guard<std::mutex> lock(mMapMutex);
+    return mGuildIdToConfigMap;
+}
+
 GuildRegistry::ConfigResult GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
 {
     std::lock_guard<std::mutex> jsonLock(mJsonMutex);

@@ -179,9 +179,9 @@ void VerifierBot::OnSlashCommand(const dpp::slashcommand_t& event)
 {
 	const std::string name = event.command.get_command_name();
 
-	if (name == "setup")   HandleSetup  (event);
-	if (name == "config")  HandleConfig (event);
-	if (name == "help")    HandleHelp(event);
+	if      (name == "setup")   HandleSetup  (event);
+	else if (name == "config")  HandleConfig (event);
+	else if (name == "help")    HandleHelp   (event);
 
     // Everything below requires setup server
 	if (!mGuildRegistry.DoesGuildExist(event.command.guild_id))
@@ -190,7 +190,7 @@ void VerifierBot::OnSlashCommand(const dpp::slashcommand_t& event)
 					.set_flags(dpp::m_ephemeral));
 		return;
 	}
-	if (name == "verify")  HandleVerify(event);
+	if      (name == "verify")  HandleVerify(event);
 	else if (name == "confirm") HandleConfirm(event);
 }
 

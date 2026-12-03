@@ -44,8 +44,8 @@ private:
 
 	// ---------------- /verify ----------------
 	dpp::slashcommand BuildVerifyCommand() const;
-	void HandleVerify(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
-	bool IsVerified(const dpp::guild_member& member, const GuildRegistry::ConfigPtr& guild) const;
+	void HandleVerify(const dpp::slashcommand_t& event,  const GuildRegistry::ConfigPtr& guild);
+	bool IsVerified  (const dpp::guild_member&   member, const GuildRegistry::ConfigPtr& guild) const;
 
 	// ---------------- /confirm ----------------
 	dpp::slashcommand BuildConfirmCommand() const;

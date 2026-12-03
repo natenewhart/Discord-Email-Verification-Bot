@@ -82,7 +82,7 @@ dpp::slashcommand VerifierBot::BuildHelpCommand() const
 
 // ---- Setup and Config SMTP Input Helpers ----
 
-struct SMTPInput // Optional SMTP input struct for parsing the /setup smtp and /config email smtp sub commands
+static struct SMTPInput // Optional SMTP input struct for parsing the /setup smtp and /config email smtp sub commands
 {                // Fields are optional because user may only provide some members and the others need to default to their original values
 	std::optional<std::string> host;
 	std::optional<uint64_t>    port;
@@ -116,6 +116,16 @@ static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub) // P
 	if (!input.port)        input.port        = Mailer::Defaults::cPort;
 	if (!input.displayName) input.displayName = Mailer::Defaults::cDisplayName;;
 	return input;
+}
+
+// TODO:
+//static struct SMTPInputValidation
+//{
+//	bool wasValid = false;
+//	std::string errorMsg;
+//};
+static inline bool validateSMTPInput(const SMTPInput& input)
+{
 }
 
 // TODO: add checker which validates if the SMTPInput struct took valid inputs from the user (early stoppage)
@@ -338,7 +348,7 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 	{
 		SMTPInput smtp = parseSMTPInput(sub);
 
-		if (guild->mailerType == Mailer::Type::Console) // Make certain fields required if switching from console to smtp mailer
+		if (guild->mailerType != Mailer::Type::SMTP) // Make certain fields required if switching mailer types using config
 		{
 			if (!smtp.host || !smtp.username || !smtp.password)
 			{

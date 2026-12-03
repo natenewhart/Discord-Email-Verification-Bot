@@ -169,6 +169,7 @@
     <ClInclude Include="src\GuildRegistry.h" />
     <ClInclude Include="src\Mailer.h" />
     <ClInclude Include="src\EnvLoader.h" />
+    <ClInclude Include="src\CommandNames.h" />
     <ClInclude Include="src\Verify.h" />
     <ClInclude Include="src\VerifierBot.h" />
   </ItemGroup>

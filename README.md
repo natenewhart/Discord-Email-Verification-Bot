@@ -41,10 +41,10 @@ Each server has its own settings (verified role, allowed domains and mailer), st
 | File | Purpose |
 | --- | --- |
 | `main.cpp` | Entry point |
-| `VerifierBot` | Builds the slash commands and handles them |
-| `GuildRegistry` | Loads, edits and saves the per-server config (JSON) |
-| `Verify` | Standalone email verification class. Handles timeouts, verification attempts, code creation (independent from email sending system) |
-| `Mailer` | `IMailer` interface with `SMTP` and `Console` implementations. Handles all email sending and can be expanded to utilize different email sending formats. |
+| `VerifierBot.h` | Builds the slash commands and handles them |
+| `GuildRegistry.h` | Loads, edits and saves the per-server config (JSON) |
+| `Verify.h` | Standalone email verification class. Handles timeouts, verification attempts, code creation (independent from email sending system) |
+| `Mailer.h` | `IMailer` interface with `SMTP` and `Console` implementations. Handles all email sending and can be expanded to utilize different email sending formats. |
 | `ConfigKeys.h` | JSON key names as constants |
 | `EnvLoader.h` | Small `.env` loader library (`BOT_TOKEN`, `CONFIG_FILE`) |
 

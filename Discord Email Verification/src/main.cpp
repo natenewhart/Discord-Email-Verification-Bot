@@ -1,9 +1,6 @@
 // Nate Newhart - main.cpp
 
 /*
-* Library TODO notes:
-* Possibly dont use cpr or the json library by the end of project if not needed
-*
 * TODO:
 *
 * FINAL PIPELINE:

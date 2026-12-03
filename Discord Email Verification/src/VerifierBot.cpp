@@ -51,11 +51,7 @@ void VerifierBot::OnReady(const dpp::ready_t& event)
 		{
 			command.set_interaction_contexts({ dpp::itc_guild });
 		}
-
-		// TODO: bulk command create not per guild; this is placeholder for faster debugging
-		// TODO: remove duplicate bulk commands & guild specific commands of same name
-		for (const auto& [id, _] : mGuildRegistry.GetAll()) // Add guild commands to each guild individually
-			mBot.guild_bulk_command_create(commands, dpp::snowflake(id));
+		mBot.global_bulk_command_create(commands);
 	}
 }
 

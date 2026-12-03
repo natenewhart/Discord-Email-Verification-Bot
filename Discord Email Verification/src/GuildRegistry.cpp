@@ -20,6 +20,7 @@ GuildRegistry::GuildRegistry()
     {
         std::cerr << "Could not open the file!" << std::endl;
         mFileStatus = false;
+        return;
     }
     try // TODO: make decision if should catch failures on release
     {
@@ -29,7 +30,7 @@ GuildRegistry::GuildRegistry()
         std::lock_guard<std::mutex> lock(mMapMutex);
         for (const auto& [guildId, guild] : data[ConfigKeys::cGuilds].items())
         {
-            // DEBUG: skip guilds with underscore in front
+            // DEBUG: skip guild ids with underscore in front
             if (guildId.empty() || guildId.front() == '_') continue; // "_" prefix marks a disabled/placeholder guild
 
             mGuildIdToConfigMap.emplace(ConvertJsonId(guildId), ConfigPtrFromJson(guild));
@@ -38,6 +39,7 @@ GuildRegistry::GuildRegistry()
     catch (...)
     {
         HandleExceptions();
+		mFileStatus = false;
     }
 }
 

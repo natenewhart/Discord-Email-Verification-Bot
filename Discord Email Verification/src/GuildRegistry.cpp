@@ -15,8 +15,6 @@ static inline void HandleExceptions(); // JSON Exception catching
 GuildRegistry::GuildRegistry()
     : mFileStatus(true) // Default file loading parameter
 {
-    std::lock_guard<std::mutex> lock(mJsonMutex); // TODO: is this good practice on constructor?
-
     std::ifstream file(Env::getVar("CONFIG_FILE"));
     if (!file.is_open())
     {

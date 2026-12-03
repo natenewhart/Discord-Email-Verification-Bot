@@ -395,7 +395,7 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 	auto userId = event.command.usr.id;
 	auto userEmail = std::get<std::string>(event.get_parameter(std::string(CommandNames::Verify::cEmail)));
 
-	if (IsVerified(event.command.member)) // Pass when user already has verified role
+	if (IsVerified(event.command.member, guild)) // Pass when user already has verified role
 	{
 		event.reply(dpp::message("You are already verified.")
 					.set_flags(dpp::m_ephemeral)); // Hidden message only to user

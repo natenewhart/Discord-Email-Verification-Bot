@@ -37,9 +37,9 @@ private:
 	// ---------------- /config ----------------
 	dpp::slashcommand BuildConfigCommand() const;
 	void HandleConfig       (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
-	void HandleConfigRole   (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
-	void HandleConfigDomains(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
-	void HandleConfigEmail  (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
+	void HandleConfigRole   (const dpp::slashcommand_t& event, dpp::command_data_option& sub);
+	void HandleConfigDomains(const dpp::slashcommand_t& event, dpp::command_data_option& sub);
+	void HandleConfigEmail  (const dpp::slashcommand_t& event, dpp::command_data_option& sub);
 	void HandleConfigShow   (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
 
 	// ---------------- /verify ----------------

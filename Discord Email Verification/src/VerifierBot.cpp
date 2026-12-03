@@ -292,67 +292,74 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event, const GuildRegi
 	dpp::command_interaction cmd = event.command.get_command_interaction();
 	auto& sub = cmd.options[0];   // the sub command they picked
 
-	if (sub.name == CommandNames::Config::cRole)
-	{
-		dpp::snowflake roleId = sub.get_value<dpp::snowflake>(0);
-		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&roleId](json& guild) {guild.at(ConfigKeys::cVerifiedRoleId) = std::to_string(static_cast<uint64_t>(roleId)); });
-		ReplyConfigResult(event, results, "Verified role set to <@&" + std::to_string(static_cast<uint64_t>(roleId)) + ">.");
-	}
-	else if (sub.name == CommandNames::Config::cDomains)
-	{
-		// Split "a.com, b.com" into a trimmed list, skipping empty entries
-		std::vector<std::string> domainList = ParseDomains(sub.get_value<std::string>(0));
-		if (domainList.empty())
-		{
-			event.reply(dpp::message("No domains given. Example: /config domains school.edu, example.com")
-						.set_flags(dpp::m_ephemeral));
-			return;
-		}
-		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&domainList](json& guild) {guild.at(ConfigKeys::cAllowedDomains) = domainList; });
-		ReplyConfigResult(event, results, "Allowed domains set to: " + joinStrings(domainList));
-	}
-	else if (sub.name == CommandNames::Config::cEmail)
-	{
-		std::string type;
-		for (const auto& opt : sub.options)
-			if (opt.name == CommandNames::Config::Email::cType) type = std::get<std::string>(opt.value);
+	if (sub.name == CommandNames::Config::cRole)    { HandleConfigRole(event, sub); return;  }
+	if (sub.name == CommandNames::Config::cDomains) { HandleConfigDomains(event, sub); return; }
+	if (sub.name == CommandNames::Config::cEmail)   { HandleConfigEmail(event, sub); return; }
+	if (sub.name == CommandNames::Config::cShow)    { HandleConfigShow(event, guild); return; }
 
-		if (type == CommandNames::Config::Email::cConsole)
-		{
-			auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [](json& guild) { guild[ConfigKeys::cMailer].clear(); guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "console"; });
-			ReplyConfigResult(event, results, "Email mode set to **console**. Verification codes will be printed to the bot's console instead of emailed (testing only).");
-		}
-		else if (type == CommandNames::Config::Email::cSMTP)
-		{
-			SMTPInput smtp = parseSMTPInput(sub);
-			auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&smtp](json& guild)
-			{
-				setGuildJsonSMTPMembers(guild, smtp);
-			});
-			ReplyConfigResult(event, results, "**SMTP** email mode successfully updated");
-		}
-		else
-		{
-			event.reply(dpp::message("Unknown subcommand options.").set_flags(dpp::m_ephemeral));
-		}
-	}
-	else if (sub.name == CommandNames::Config::cShow)
-	{
-		std::string settings = "**Current settings**\n";
-		settings += "Verified role: " + (guild->verifiedRoleId.empty()
-										 ? std::string("not set")
-										 : "<@&" + std::to_string(static_cast<uint64_t>(guild->verifiedRoleId)) + ">") + "\n";
-		settings += "Allowed domains: " + (guild->domains.empty()
-										   ? std::string("none")
-										   : joinStrings(guild->domains)) + "\n";
-		settings += "Gmail Type: " + Mailer::TypeToString(guild->mailerType);
+	else event.reply(dpp::message("Unknown subcommand.").set_flags(dpp::m_ephemeral)); // Fallback reply
+}
 
-		event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
+void VerifierBot::HandleConfigRole(const dpp::slashcommand_t& event, dpp::command_data_option& sub)
+{
+	dpp::snowflake roleId = sub.get_value<dpp::snowflake>(0);
+	auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&roleId](json& guild) {guild.at(ConfigKeys::cVerifiedRoleId) = std::to_string(static_cast<uint64_t>(roleId)); });
+	ReplyConfigResult(event, results, "Verified role set to <@&" + std::to_string(static_cast<uint64_t>(roleId)) + ">.");
+}
+
+void VerifierBot::HandleConfigDomains(const dpp::slashcommand_t& event, dpp::command_data_option& sub)
+{
+	// Split "a.com, b.com" into a trimmed list, skipping empty entries
+	std::vector<std::string> domainList = ParseDomains(sub.get_value<std::string>(0));
+	if (domainList.empty())
+	{
+		event.reply(dpp::message("No domains given. Example: /config domains school.edu, example.com")
+					.set_flags(dpp::m_ephemeral));
+		return;
+	}
+	auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&domainList](json& guild) {guild.at(ConfigKeys::cAllowedDomains) = domainList; });
+	ReplyConfigResult(event, results, "Allowed domains set to: " + joinStrings(domainList));
+}
+
+
+void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::command_data_option& sub)
+{
+	std::string type;
+	for (const auto& opt : sub.options)
+		if (opt.name == CommandNames::Config::Email::cType) type = std::get<std::string>(opt.value);
+
+	if (type == CommandNames::Config::Email::cConsole)
+	{
+		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [](json& guild) { guild[ConfigKeys::cMailer].clear(); guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "console"; });
+		ReplyConfigResult(event, results, "Email mode set to **console**. Verification codes will be printed to the bot's console instead of emailed (testing only).");
+	}
+	else if (type == CommandNames::Config::Email::cSMTP)
+	{
+		SMTPInput smtp = parseSMTPInput(sub);
+		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&smtp](json& guild)
+		{
+			setGuildJsonSMTPMembers(guild, smtp);
+		});
+		ReplyConfigResult(event, results, "**SMTP** email mode successfully updated");
 	}
 	else
 	{
-		event.reply(dpp::message("Unknown subcommand.").set_flags(dpp::m_ephemeral));
+		event.reply(dpp::message("Unknown subcommand options.").set_flags(dpp::m_ephemeral));
 	}
+}
+
+void VerifierBot::HandleConfigShow(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
+{
+	std::string settings = "**Current settings**\n";
+	settings += "Verified role: " + (guild->verifiedRoleId.empty()
+									 ? std::string("not set")
+									 : "<@&" + std::to_string(static_cast<uint64_t>(guild->verifiedRoleId)) + ">") + "\n";
+	settings += "Allowed domains: " + (guild->domains.empty()
+									   ? std::string("none")
+									   : joinStrings(guild->domains)) + "\n";
+	settings += "Email mode: " + Mailer::TypeToString(guild->mailerType);
+
+	event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
 }
 
 std::string VerifierBot::DescribeConfigFailure(GuildRegistry::ConfigResult result)

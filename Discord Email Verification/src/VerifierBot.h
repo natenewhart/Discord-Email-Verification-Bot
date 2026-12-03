@@ -23,6 +23,7 @@ private:
 	void OnReady(const dpp::ready_t& event);
 
 	// Slash Command Creation
+	dpp::slashcommand BuildHelpCommand()    const;
 	dpp::slashcommand BuildSetupCommand()   const;
 	dpp::slashcommand BuildConfigCommand()  const;
 	dpp::slashcommand BuildVerifyCommand()  const;
@@ -30,6 +31,8 @@ private:
 
     // Slash Command Operations
 	void OnSlashCommand(const dpp::slashcommand_t& event);
+
+	void HandleHelp(const dpp::slashcommand_t& event);
 
 	void HandleSetup(const dpp::slashcommand_t& event);
 	void HandleConfig(const dpp::slashcommand_t& event);

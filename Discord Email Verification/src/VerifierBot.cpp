@@ -46,7 +46,7 @@ void VerifierBot::OnReady(const dpp::ready_t& event)
 {
 	if (dpp::run_once<struct register_bot_commands>())
 	{
-		std::vector<dpp::slashcommand> commands{ BuildSetupCommand(), BuildConfigCommand(), BuildVerifyCommand(), BuildConfirmCommand() };
+		std::vector<dpp::slashcommand> commands{ BuildHelpCommand(), BuildSetupCommand(), BuildConfigCommand(), BuildVerifyCommand(), BuildConfirmCommand() };
 		for (auto& command : commands) // Set all commands to only be usable in guilds
 		{
 			command.set_interaction_contexts({ dpp::itc_guild });
@@ -57,6 +57,13 @@ void VerifierBot::OnReady(const dpp::ready_t& event)
 		for (const auto& [id, _] : mGuildRegistry.GetAll()) // Add guild commands to each guild individually
 			mBot.guild_bulk_command_create(commands, dpp::snowflake(id));
 	}
+}
+
+// ------------------- Slash Command Builders -------------------
+
+dpp::slashcommand VerifierBot::BuildHelpCommand() const
+{
+	return dpp::slashcommand("help", "Show how to use the bot", mBot.me.id);
 }
 
 // ---- Setup and Config SMTP Input Helpers ----
@@ -177,10 +184,33 @@ void VerifierBot::OnSlashCommand(const dpp::slashcommand_t& event)
 			return;
 		}
 	}
-	if      (name == "setup")   HandleSetup(event);
-	else if (name == "config")  HandleConfig(event);
-	else if (name == "verify")  HandleVerify(event);
+	if      (name == "setup")   HandleSetup  (event);
+	else if (name == "config")  HandleConfig (event);
+	else if (name == "verify")  HandleVerify (event);
 	else if (name == "confirm") HandleConfirm(event);
+	else if (name == "help")    HandleHelp   (event);
+}
+
+void VerifierBot::HandleHelp(const dpp::slashcommand_t& event)
+{
+	std::string msg =
+		"**How to verify**\n"
+		"1. `/verify email:you@school.edu` to get a code emailed to you.\n"
+		"2. `/confirm code:123456` to enter it. You'll get the verified role.\n"
+		"Codes expire after 3 minutes.";
+
+	if (event.command.get_resolved_permission(event.command.usr.id).can(dpp::p_administrator))
+	{
+		msg +=
+			"\n\n**Admin commands**\n"
+			"`/setup console|smtp`: first-time setup (role, allowed domains, email sender) (display name and port are optional and will be set to default values if not given)\n"
+			"`/config role`: change the verified role\n"
+			"`/config domains`: change allowed email domains\n"
+			"`/config email`: switch or update the email sender\n"
+			"`/config show`: view current settings";
+	}
+
+	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 }
 
 static inline void setGuildJsonSMTPMembers(json& guild, const SMTPInput& smtp)

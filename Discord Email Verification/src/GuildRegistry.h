@@ -50,7 +50,7 @@ private:
 	bool WriteToConfigFile(json& configJson) const; // Write json file updates to disk
 
 private:
-	bool mFileStatus; // File load on construction boolean
+	bool mLoadStatus; // File load on construction boolean
 	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;
 	mutable std::mutex mMapMutex;  // Lock when accessing mGuildIdToConfigMap
 	mutable std::mutex mJsonMutex; // Lock when reading and writing to json file

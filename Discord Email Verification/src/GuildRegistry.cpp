@@ -13,13 +13,12 @@
 static inline void HandleExceptions(); // JSON Exception catching
 
 GuildRegistry::GuildRegistry()
-    : mFileStatus(true) // Default file loading parameter
+	: mLoadStatus(false)
 {
     std::ifstream file(Env::getVar("CONFIG_FILE"));
     if (!file.is_open())
     {
         std::cerr << "Could not open the file!" << std::endl;
-        mFileStatus = false;
         return;
     }
     try // TODO: make decision if should catch failures on release
@@ -35,11 +34,11 @@ GuildRegistry::GuildRegistry()
 
             mGuildIdToConfigMap.emplace(ConvertJsonId(guildId), ConfigPtrFromJson(guild));
         }
+		mLoadStatus = true;
     }
     catch (...)
     {
         HandleExceptions();
-		mFileStatus = false;
     }
 }
 
@@ -47,7 +46,7 @@ GuildRegistry::GuildRegistry()
 
 bool GuildRegistry::GetStatus() const
 {
-    return mFileStatus;
+    return mLoadStatus;
 }
 
 GuildRegistry::ConfigPtr GuildRegistry::Get(dpp::snowflake guildId) const
@@ -188,28 +187,25 @@ bool GuildRegistry::WriteToConfigFile(json& configJson) const
 
 static inline void HandleExceptions() // Json exception catcher
 {
-    try
+	try { throw; }
+    catch (const json::parse_error& e) // Triggered by invalid JSON syntax (e.g., missing quotes or trailing commas)
     {
-        throw;
-    }
-    catch (const json::parse_error& e) {
-     // Triggered by invalid JSON syntax (e.g., missing quotes or trailing commas)
         std::cerr << "JSON Syntax Error: " << e.what() << '\n'
             << "Byte position of error: " << e.byte << '\n';
     }
-    catch (const json::out_of_range& e) {
-     // Triggered when .at("key") cannot find the requested key
+    catch (const json::out_of_range& e) // Triggered when .at("key") cannot find the requested key
+    {
         std::cerr << "Missing Key Error: " << e.what() << '\n';
     }
-    catch (const json::type_error& e) {
-     // Triggered when the JSON value type doesn't match the C++ type
+    catch (const json::type_error& e) // Triggered when the JSON value type doesn't match the C++ type
+    {
         std::cerr << "Type Mismatch Error: " << e.what() << '\n';
     }
-    catch (const json::exception& e) {
-     // Catch-all for any other nlohmann::json error
+    catch (const json::exception& e) // Catch all other nlohmann::json errors
+    {
         std::cerr << "General JSON Error: " << e.what() << '\n';
     }
-    catch (const std::exception& e)
+	catch (const std::exception& e) // Catch all other standard exceptions
     {
         std::cerr << "Exception: " << e.what() << '\n';
     }

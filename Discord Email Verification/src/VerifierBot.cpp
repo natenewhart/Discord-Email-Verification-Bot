@@ -83,7 +83,6 @@ static inline void addSMTPCommandOptions(dpp::command_option& sub) // Add SMTP s
 static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub) // Parse the smtp command options from above into SMTPInput struct
 {
 	SMTPInput input;
-	input.port = 587; // default
 	for (const auto& opt : sub.options) // Iterate over possible sub options
 	{
 		if      (opt.name == "host")         input.host        = std::get<std::string>(opt.value);

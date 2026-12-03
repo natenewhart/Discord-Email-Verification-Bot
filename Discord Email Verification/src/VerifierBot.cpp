@@ -160,7 +160,6 @@ dpp::slashcommand VerifierBot::BuildConfigCommand() const
 
 dpp::slashcommand VerifierBot::BuildVerifyCommand() const
 {
-    // TODO: make sure that the verify input has 254 character max or whatever
 	// limit the confirm max to the 6 digit code limit. Also make the constants in Verify.h accessable somehow publicly idk
 	dpp::slashcommand verify(std::string(CommandNames::cVerify), "Enter your email", mBot.me.id);
 	verify.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Verify::cEmail), "Your email address", true));

@@ -49,13 +49,13 @@ void VerifierBot::OnReady(const dpp::ready_t& event)
 
 // ---- Setup and Config SMTP Input Helpers ----
 
-struct SMTPInput
-{
-	std::string host;
-	uint64_t port = 587; // Default
-	std::string username;
-	std::string displayName;
-	std::string password;
+struct SMTPInput // Optional SMTP input struct for parsing the /setup smtp and /config email smtp sub commands
+{                // Fields are optional because user may only provide some members and the others need to default to their original values
+	std::optional<std::string> host;
+	std::optional<uint64_t>    port;
+	std::optional<std::string> username;
+	std::optional<std::string> displayName;
+	std::optional<std::string> password;
 };
 
 static inline void addSMTPCommandOptions(dpp::command_option& sub) // Add SMTP sub command options to a given sub command
@@ -174,13 +174,13 @@ void VerifierBot::OnSlashCommand(const dpp::slashcommand_t& event)
 
 static inline void setGuildJsonSMTPMembers(json& guild, const SMTPInput& smtp)
 {
-	guild[ConfigKeys::cMailer] = json::object();
-	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType]              = "smtp";
-	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cHost]        = smtp.host;
-	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPort]        = std::to_string(smtp.port);
-	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cUsername]    = smtp.username;
-	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPassword]    = smtp.password;
-	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cDisplayName] = smtp.displayName;
+	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "smtp";
+
+	if (smtp.host)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cHost]        = *smtp.host;
+	if (smtp.port)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPort]        = std::to_string(*smtp.port);
+	if (smtp.username)    guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cUsername]    = *smtp.username;
+	if (smtp.password)    guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPassword]    = *smtp.password;
+	if (smtp.displayName) guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cDisplayName] = *smtp.displayName;
 }
 
 void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
@@ -223,6 +223,7 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 		auto results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields, &sub, &smtp](json& guild)
 		{
 			setBaseFields(guild);
+			guild[ConfigKeys::cMailer] = json::object(); // Default mailer object
 			setGuildJsonSMTPMembers(guild, smtp);
 		});;
 		ReplyConfigResult(event, results, "Successfully set up bot with SMTP mode.");
@@ -273,7 +274,7 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
 			{
 				setGuildJsonSMTPMembers(guild, smtp);
 			});
-			ReplyConfigResult(event, results, "Email mode set to **SMTP**. Sending from `" + smtp.username + "` via `" + smtp.host + ":" + std::to_string(smtp.port) + "`.");
+			ReplyConfigResult(event, results, "**SMTP** email mode successfully updated");
 		}
 		else
 		{

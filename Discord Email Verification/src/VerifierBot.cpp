@@ -476,7 +476,7 @@ void VerifierBot::AddVerifiedRole(const dpp::slashcommand_t& event)
 {
 	auto userId = event.command.usr.id;
 	dpp::snowflake guildId = event.command.guild_id;
-	dpp::snowflake verifiedRoleId = GetGuild(guildId)->verifiedRoleId; // Replace with your Role ID
+	dpp::snowflake verifiedRoleId = GetGuild(guildId)->verifiedRoleId;
 
 	mBot.guild_member_add_role(guildId, userId, verifiedRoleId, [event, this](const dpp::confirmation_callback_t& callback)
 	{

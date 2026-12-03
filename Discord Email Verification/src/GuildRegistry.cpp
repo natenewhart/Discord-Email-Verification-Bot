@@ -49,10 +49,14 @@ bool GuildRegistry::GetStatus() const
     return mLoadStatus;
 }
 
-GuildRegistry::ConfigPtr GuildRegistry::Get(dpp::snowflake guildId) const
+GuildRegistry::ConfigPtr GuildRegistry::Find(dpp::snowflake guildId) const
 {
     std::lock_guard<std::mutex> lock(mMapMutex);
-	return mGuildIdToConfigMap.at(guildId);
+    auto it = mGuildIdToConfigMap.find(guildId);
+    if (it != mGuildIdToConfigMap.end())
+        return it->second;
+
+	return nullptr; // Fallback if guildId not found
 }
 
 std::unordered_map<dpp::snowflake, GuildRegistry::ConfigPtr> GuildRegistry::GetAll() const
@@ -110,6 +114,12 @@ GuildRegistry::ConfigResult GuildRegistry::DeleteConfig(dpp::snowflake id)
 
 // --------------------------- Generic Helpers ---------------------------
 
+
+/*
+* Note: This is a race prone function if used publicly.
+It can only tell you the state of the map during the lock, after you have checked this its state could've changed.
+If you want to read the config data us .Find() method instead, which returns a pointer to the config data if it exists or nullptr if it doesn't.
+*/
 bool GuildRegistry::DoesGuildExist(dpp::snowflake id) const
 {
     std::lock_guard<std::mutex> mapLock(mMapMutex);

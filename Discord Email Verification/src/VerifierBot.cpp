@@ -47,8 +47,17 @@ void VerifierBot::OnGuildCreate(const dpp::guild_create_t& event)
 void VerifierBot::OnGuildDelete(const dpp::guild_delete_t& event)
 {
 	if (event.deleted.is_unavailable()) return; // Ignore temporary unavailability events
-	if (!mGuildRegistry.DoesGuildExist(event.guild_id)) return;
-	mGuildRegistry.DeleteConfig(event.guild_id); // Delete the guild config from disk
+
+	const std::string id = event.guild_id.str();
+	auto result = mGuildRegistry.DeleteConfig(event.guild_id);
+
+	if (result == GuildRegistry::ConfigResult::Pass)
+		mBot.log(dpp::ll_info, "Removed from guild " + id + ", config deleted.");
+	else if (result == GuildRegistry::ConfigResult::GuildNotFound)
+		mBot.log(dpp::ll_info, "Removed from guild " + id + " (was never set up).");
+	else
+		mBot.log(dpp::ll_error, "Removed from guild " + id + ", but deleting its config failed: "
+				 + DescribeConfigFailure(result));
 }
 
 void VerifierBot::OnReady(const dpp::ready_t& event)
@@ -179,19 +188,19 @@ void VerifierBot::OnSlashCommand(const dpp::slashcommand_t& event)
 {
 	const std::string name = event.command.get_command_name();
 
-	if      (name == CommandNames::cSetup) HandleSetup  (event);
-	else if (name == CommandNames::cConfig) HandleConfig (event);
-	else if (name == CommandNames::cHelp) HandleHelp   (event);
+	if (name == CommandNames::cSetup)  { HandleSetup  (event); return; }
+	if (name == CommandNames::cHelp)   { HandleHelp   (event); return; }
 
-    // Everything below requires setup server
-	if (!mGuildRegistry.DoesGuildExist(event.command.guild_id))
+	// Everything below requires server that has been set up
+	GuildRegistry::ConfigPtr guild = mGuildRegistry.Find(event.command.guild_id);
+	if (!guild)
 	{
-		event.reply(dpp::message("This server isn't set up yet. An admin needs to run /setup.")
-					.set_flags(dpp::m_ephemeral));
+		event.reply(dpp::message("This server isn't set up yet. An admin needs to run /setup.").set_flags(dpp::m_ephemeral));
 		return;
 	}
-	if      (name == CommandNames::cVerify) HandleVerify(event);
-	else if (name == CommandNames::cConfirm) HandleConfirm(event);
+	if (name == CommandNames::cConfig)  { HandleConfig (event, guild); return; }
+	if (name == CommandNames::cVerify)  { HandleVerify (event, guild); return; }
+	if (name == CommandNames::cConfirm) { HandleConfirm(event, guild); return; }
 }
 
 void VerifierBot::HandleHelp(const dpp::slashcommand_t& event)
@@ -276,7 +285,7 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	}
 }
 
-void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
+void VerifierBot::HandleConfig(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
 {
 	if (!RequireAdminReply(event)) return; // User admin check and bot reply
 
@@ -329,21 +338,14 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
 	}
 	else if (sub.name == CommandNames::Config::cShow)
 	{
-		if (!mGuildRegistry.DoesGuildExist(event.command.guild_id))
-		{
-			event.reply(dpp::message("This server has no configuration yet.").set_flags(dpp::m_ephemeral));
-			return;
-		}
-
-		auto guildPtr = GetGuild(event.command.guild_id);
 		std::string settings = "**Current settings**\n";
-		settings += "Verified role: " + (guildPtr->verifiedRoleId.empty()
+		settings += "Verified role: " + (guild->verifiedRoleId.empty()
 										 ? std::string("not set")
-										 : "<@&" + std::to_string(static_cast<uint64_t>(guildPtr->verifiedRoleId)) + ">") + "\n";
-		settings += "Allowed domains: " + (guildPtr->domains.empty()
+										 : "<@&" + std::to_string(static_cast<uint64_t>(guild->verifiedRoleId)) + ">") + "\n";
+		settings += "Allowed domains: " + (guild->domains.empty()
 										   ? std::string("none")
-										   : joinStrings(guildPtr->domains)) + "\n";
-		settings += "Mailer: " + Mailer::TypeToString(guildPtr->mailerType);
+										   : joinStrings(guild->domains)) + "\n";
+		settings += "Mailer: " + Mailer::TypeToString(guild->mailerType);
 
 		event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
 	}
@@ -388,7 +390,7 @@ void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, GuildRegis
 		event.reply(dpp::message(successMsg).set_flags(dpp::m_ephemeral));
 }
 
-void VerifierBot::HandleVerify(const dpp::slashcommand_t& event)
+void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
 {
 	auto userId = event.command.usr.id;
 	auto userEmail = std::get<std::string>(event.get_parameter(std::string(CommandNames::Verify::cEmail)));
@@ -401,13 +403,13 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event)
 	}
 
 	std::string verificationCode = "fallback"; // Verification code given by SubmitUser
-	switch (mVerifier.SubmitUser(GetGuild(event.command.guild_id)->domains, userId, userEmail, verificationCode))
+	switch (mVerifier.SubmitUser(guild->domains, userId, userEmail, verificationCode))
 	{
 	case Verify::SubmissionResults::Pass:
 	{
 		event.thinking(true);
 
-		Mailer::SendResult emailResult = GetGuild(event.command.guild_id)->mailer->Send(ConstructEmail(userEmail, verificationCode));
+		Mailer::SendResult emailResult = guild->mailer->Send(ConstructEmail(userEmail, verificationCode));
 
 		if (emailResult.sendStatus == Mailer::SendStatus::Pass)
 		{
@@ -439,13 +441,13 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event)
 	}
 }
 
-bool VerifierBot::IsVerified(const dpp::guild_member& member) const
+bool VerifierBot::IsVerified(const dpp::guild_member& member, const GuildRegistry::ConfigPtr& guild) const
 {
 	const auto& roles = member.get_roles();
-	return std::find(roles.begin(), roles.end(), GetGuild(member.guild_id)->verifiedRoleId) != roles.end();
+	return std::find(roles.begin(), roles.end(), guild->verifiedRoleId) != roles.end();
 }
 
-void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event)
+void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event, const GuildRegistry::ConfigPtr& guild)
 {
 	auto userId = event.command.usr.id;
 	std::string verificationCode = std::get<std::string>(event.get_parameter(std::string(CommandNames::Confirm::cCode)));
@@ -454,7 +456,7 @@ void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event)
 	{
 	case Verify::ConfirmationResults::Pass: // TODO: add roll creation here for passing
 	{
-		AddVerifiedRole(event);
+		AddVerifiedRole(event, guild);
 		event.reply(dpp::message("Confirmation successful!").set_flags(dpp::m_ephemeral));
 		break;
 	}
@@ -472,11 +474,11 @@ void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event)
 	}
 }
 
-void VerifierBot::AddVerifiedRole(const dpp::slashcommand_t& event)
+void VerifierBot::AddVerifiedRole(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
 {
 	auto userId = event.command.usr.id;
 	dpp::snowflake guildId = event.command.guild_id;
-	dpp::snowflake verifiedRoleId = GetGuild(guildId)->verifiedRoleId;
+	dpp::snowflake verifiedRoleId = guild->verifiedRoleId;
 
 	mBot.guild_member_add_role(guildId, userId, verifiedRoleId, [event, this](const dpp::confirmation_callback_t& callback)
 	{
@@ -527,10 +529,10 @@ Mailer::Email VerifierBot::ConstructEmail(std::string to, std::string code)
 	return email;
 }
 
-GuildRegistry::ConfigPtr VerifierBot::GetGuild(dpp::snowflake id) const
-{
-	return mGuildRegistry.Get(id);
-}
+//GuildRegistry::ConfigPtr VerifierBot::GetGuild(dpp::snowflake id) const
+//{
+//	return mGuildRegistry.Get(id);
+//}
 
 inline std::string joinStrings(const std::vector<std::string>& strings)
 {

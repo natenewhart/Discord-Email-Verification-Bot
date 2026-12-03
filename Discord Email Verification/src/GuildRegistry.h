@@ -34,7 +34,7 @@ public:
 	bool GetStatus() const; // File load on construction status
 
 	bool DoesGuildExist(dpp::snowflake id) const; // Check if guild exists in map
-	ConfigPtr Get(dpp::snowflake guildId) const; // Return guild data given inputted guild id
+	ConfigPtr Find(dpp::snowflake guildId) const; // Find and return guild data given inputted guild id, if not present return nullptr
 	std::unordered_map<dpp::snowflake, ConfigPtr> GetAll() const;
 	ConfigResult DeleteConfig(dpp::snowflake id); // Delete guild config from map and disk
 	ConfigResult CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create); // Create new guild config; only runs if guild doesn't exist

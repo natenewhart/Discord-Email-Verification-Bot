@@ -13,8 +13,9 @@ VerifierBot::VerifierBot()
 	: mStatus(mGuildRegistry.GetStatus())
 	, mBot(Env::getVar("BOT_TOKEN"))
 {
-	mBot.on_log(dpp::utility::cout_logger());
-	mBot.on_ready([this](const dpp::ready_t& event) { OnReady(event); });
+	mBot.on_log         (dpp::utility::cout_logger());
+	mBot.on_guild_create([this](const dpp::guild_create_t& event) { OnGuildCreate(event);  });
+	mBot.on_ready       ([this](const dpp::ready_t& event)        { OnReady(event);        });
 	mBot.on_slashcommand([this](const dpp::slashcommand_t& event) { OnSlashCommand(event); });
 }
 
@@ -29,6 +30,17 @@ void VerifierBot::Start()
 }
 
 // ------------------- On Ready & Slash Command Creation -------------------
+
+void VerifierBot::OnGuildCreate(const dpp::guild_create_t& event)
+{
+	const dpp::guild& g = event.created;
+	if (mGuildRegistry.DoesGuildExist(g.id) || g.system_channel_id.empty()) return; // Check if the guild is already registered or if the system channel is not a available on said guild
+
+	mBot.message_create(dpp::message(g.system_channel_id, // Startup message for new servers
+		"Thanks for adding me! An admin needs to run `/setup` to get started:\n"
+		"`/setup console` for testing, or `/setup smtp` to send real emails.\n"
+		"Then members can use `/verify` and `/confirm`."));
+}
 
 void VerifierBot::OnReady(const dpp::ready_t& event)
 {

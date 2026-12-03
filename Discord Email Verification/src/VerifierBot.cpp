@@ -112,6 +112,9 @@ static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub) // P
 		else if (opt.name == CommandNames::SMTPOption::cPassword) input.password    = std::get<std::string>(opt.value);
 		else if (opt.name == CommandNames::SMTPOption::cDisplayName) input.displayName = std::get<std::string>(opt.value);
 	}
+	// Set to defaults
+	if (!input.port)        input.port = Mailer::Defaults::cPort;
+	if (!input.displayName) input.displayName = Mailer::Defaults::cDisplayName;;
 	return input;
 }
 
@@ -273,8 +276,6 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	else if (sub.name == CommandNames::Setup::cSmtp)
 	{
 		SMTPInput smtp = parseSMTPInput(sub);
-		if (!smtp.port) smtp.port =	Mailer::Defaults::cPort;
-		if (!smtp.displayName) smtp.displayName = Mailer::Defaults::cDisplayName;
 		auto results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields, &sub, &smtp](json& guild)
 		{
 			setBaseFields(guild);

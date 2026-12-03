@@ -20,6 +20,7 @@ public:
 	void Start();
 private:
 	void OnGuildCreate(const dpp::guild_create_t& event);
+	void OnGuildDelete(const dpp::guild_delete_t& event);
 	void OnReady(const dpp::ready_t& event);
 
 	// Slash Command Creation

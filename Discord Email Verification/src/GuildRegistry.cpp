@@ -57,6 +57,7 @@ GuildRegistry::ConfigPtr GuildRegistry::Get(dpp::snowflake guildId) const
 
 GuildRegistry::ConfigResult GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
 {
+    std::lock_guard<std::mutex> jsonLock(mJsonMutex);
     if (DoesGuildExist(id)) return ConfigResult::GuildAlreadyExists;
 
     return EditConfig(id, create);
@@ -64,9 +65,41 @@ GuildRegistry::ConfigResult GuildRegistry::CreateConfig(dpp::snowflake id, const
 
 GuildRegistry::ConfigResult GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
+    std::lock_guard<std::mutex> jsonLock(mJsonMutex);
 	if (!DoesGuildExist(id)) return ConfigResult::GuildNotFound;
 
 	return EditConfig(id, edit);
+}
+
+GuildRegistry::ConfigResult GuildRegistry::DeleteConfig(dpp::snowflake id)
+{
+    std::lock_guard<std::mutex> jsonLock(mJsonMutex);
+    if (!DoesGuildExist(id)) return ConfigResult::GuildNotFound;
+
+    std::ifstream file(Env::getVar("CONFIG_FILE"));
+    if (!file.is_open())
+    {
+        std::cerr << "Could not open the file!" << std::endl;
+        return ConfigResult::FileReadFailure;
+    }
+    try
+    {
+        json configJson = json::parse(file);
+        file.close();
+
+        configJson.at(ConfigKeys::cGuilds).erase(std::to_string(static_cast<uint64_t>(id))); // Remove guild from json
+        if (!WriteToConfigFile(configJson)) return ConfigResult::FileWriteFailure; // Write to disk
+
+        std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
+		mGuildIdToConfigMap.erase(id); // Remove guild from map
+
+        return ConfigResult::Pass;
+    }
+    catch (...)
+    {
+        HandleExceptions();
+        return ConfigResult::JsonException;
+    }
 }
 
 // --------------------------- Generic Helpers ---------------------------
@@ -88,10 +121,7 @@ bool GuildRegistry::DoesGuildExist(dpp::snowflake id) const
 */
 GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
-    std::unique_lock<std::mutex> jsonLock(mJsonMutex);
     std::ifstream file(Env::getVar("CONFIG_FILE"));
-    ConfigPtr configPtr = nullptr;
-
     if (!file.is_open())
     {
         std::cerr << "Could not open the file!" << std::endl;
@@ -100,12 +130,12 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
     try
     {
         json configJson = json::parse(file);
-        file.close(); // TODO: is this good practice?
+        file.close();
         auto& guild = configJson[ConfigKeys::cGuilds][std::to_string(static_cast<uint64_t>(id))];
 
         edit(guild); // Call the provided edit function to modify the guild's JSON configuration
 
-        configPtr = ConfigPtrFromJson(guild); // Construct config object with new json values
+        ConfigPtr configPtr = ConfigPtrFromJson(guild); // Construct config object with new json values
         if (!WriteToConfigFile(configJson)) return ConfigResult::FileWriteFailure; // Write to disk
 
         std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap

@@ -15,6 +15,7 @@ VerifierBot::VerifierBot()
 {
 	mBot.on_log         (dpp::utility::cout_logger());
 	mBot.on_guild_create([this](const dpp::guild_create_t& event) { OnGuildCreate(event);  });
+	mBot.on_guild_delete([this](const dpp::guild_delete_t& event) { OnGuildDelete(event);  });
 	mBot.on_ready       ([this](const dpp::ready_t& event)        { OnReady(event);        });
 	mBot.on_slashcommand([this](const dpp::slashcommand_t& event) { OnSlashCommand(event); });
 }
@@ -40,6 +41,13 @@ void VerifierBot::OnGuildCreate(const dpp::guild_create_t& event)
 		"Thanks for adding me! An admin needs to run `/setup` to get started:\n"
 		"`/setup console` for testing, or `/setup smtp` to send real emails.\n"
 		"Then members can use `/verify` and `/confirm`."));
+}
+
+void VerifierBot::OnGuildDelete(const dpp::guild_delete_t& event)
+{
+	if (event.deleted.is_unavailable()) return; // Ignore temporary unavailability events
+	if (!mGuildRegistry.DoesGuildExist(event.guild_id)) return;
+	mGuildRegistry.DeleteConfig(event.guild_id); // Delete the guild config from disk
 }
 
 void VerifierBot::OnReady(const dpp::ready_t& event)
@@ -184,7 +192,7 @@ void VerifierBot::OnSlashCommand(const dpp::slashcommand_t& event)
 	else if (name == "config")  HandleConfig (event);
 	else if (name == "verify")  HandleVerify (event);
 	else if (name == "confirm") HandleConfirm(event);
-	else if (name == "help")    HandleHelp   (event);
+	else if (name == "help")    HandleHelp(event);
 }
 
 void VerifierBot::HandleHelp(const dpp::slashcommand_t& event)

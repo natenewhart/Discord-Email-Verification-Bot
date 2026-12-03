@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 #include <nlohmann/json.hpp>
+#include "ConfigKeys.h"
 
 #include "EnvLoader.h"
 
@@ -27,12 +28,12 @@ GuildRegistry::GuildRegistry()
         file.close(); // TODO: is this good practice?
 
         std::lock_guard<std::mutex> lock(mMapMutex);
-        for (const auto& [guildId, guild] : data["guilds"].items())
+        for (const auto& [guildId, guild] : data[ConfigKeys::cGuilds].items())
         {
             // DEBUG: skip guilds with underscore in front
             if (guildId.empty() || guildId.front() == '_') continue; // "_" prefix marks a disabled/placeholder guild
 
-            mGuildIdToConfigMap.emplace(ConvertJsonId(guildId), ConstructConfigPtr(guild));
+            mGuildIdToConfigMap.emplace(ConvertJsonId(guildId), ConfigPtrFromJson(guild));
         }
     }
     catch (...)
@@ -54,123 +55,80 @@ GuildRegistry::ConfigPtr GuildRegistry::Get(dpp::snowflake guildId) const
 	return mGuildIdToConfigMap.at(guildId);
 }
 
-//bool GuildRegistry::AddGuild(dpp::snowflake id, Config config)
-//{
-//    return AddGuildConfig(id, std::move(config));
-//}
-//
-//bool GuildRegistry::UpdateGuild(dpp::snowflake id, Config config)
-//{
-//    { // Check missing ids
-//        std::lock_guard<std::mutex> mapLock(mMapMutex);
-//        if (mGuildIdToConfigMap.find(id) == mGuildIdToConfigMap.end()) return false;
-//    }
-//    return AddGuildConfig(id, std::move(config));
-//}
-
-bool GuildRegistry::UpdateConfigFeild(dpp::snowflake id, std::string_view fieldName, std::string fieldValue)
+GuildRegistry::ConfigResult GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
 {
-    { // Guilds without configs can't use config
-        std::lock_guard<std::mutex> mapLock(mMapMutex);
-        if (mGuildIdToConfigMap.find(id) == mGuildIdToConfigMap.end()) return false;
-    }
-    std::unique_lock<std::mutex> jsonLock(mJsonMutex);
-    std::ifstream file(Env::getVar("CONFIG_FILE"));
-    ConfigPtr configPtr = nullptr;
+    if (DoesGuildExist(id)) return ConfigResult::GuildAlreadyExists;
 
-    if (!file.is_open())
-    {
-        std::cerr << "Could not open the file!" << std::endl;
-        return false;
-    }
-    try
-    {
-        json configJson = json::parse(file);
-        file.close(); // TODO: is this good practice?
-        auto& guild = configJson["guilds"][std::to_string(static_cast<uint64_t>(id))];
-
-        if (guild.find(fieldName) == guild.end()) // Field valid name check
-            return false;
-
-        json parsedValue;
-        if (fieldName == "allowedDomains")
-        {
-            parsedValue = json::parse(fieldValue, nullptr, false); // Array case ["a.com", "b.com"] 
-            
-            if (parsedValue.is_discarded()) // Single domain case
-                parsedValue = std::vector<std::string>{ fieldValue };
-        }
-        else parsedValue = fieldValue; // Default string case
-
-        guild[fieldName] = parsedValue; // Set new field value
-        
-        if (!WriteToConfigFile(configJson)) return false;
-        jsonLock.unlock(); // Unlock after update to disk
-
-        configPtr = ConstructConfigPtr(guild); // Construct config object with new json values
-
-        std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
-        mGuildIdToConfigMap[id] = std::move(configPtr);
-
-        return true;
-    }
-    catch (...)
-    {
-        HandleExceptions();
-        return false;
-    }
+    return EditConfig(id, create);
 }
 
-GuildRegistry::UpdateResults GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
+GuildRegistry::ConfigResult GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
-    // TODO: return failure details
-    { // Check missing ids
-        std::lock_guard<std::mutex> mapLock(mMapMutex);
-        if (mGuildIdToConfigMap.find(id) == mGuildIdToConfigMap.end()) return UpdateResults::GuildIdNotFound;
-    }
-    std::unique_lock<std::mutex> jsonLock(mJsonMutex);
-    std::ifstream file(Env::getVar("CONFIG_FILE"));
-    ConfigPtr configPtr = nullptr;
+	if (!DoesGuildExist(id)) return ConfigResult::GuildNotFound;
 
-    if (!file.is_open())
-    {
-        std::cerr << "Could not open the file!" << std::endl;
-        return UpdateResults::FileReadFailure;
-    }
-    try
-    {
-        json configJson = json::parse(file);
-        file.close(); // TODO: is this good practice?
-        auto& guild = configJson["guilds"][std::to_string(static_cast<uint64_t>(id))];
-
-        edit(guild); // Edit json object
-
-        if (!WriteToConfigFile(configJson)) return UpdateResults::FileWriteFailure;
-
-        configPtr = ConstructConfigPtr(guild); // Construct config object with new json values
-
-        std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
-        mGuildIdToConfigMap[id] = std::move(configPtr);
-
-        return UpdateResults::Pass;
-    }
-    catch (...)
-    {
-        HandleExceptions();
-        return UpdateResults::JsonException;
-    }
+	return EditConfig(id, edit);
 }
 
 // --------------------------- Generic Helpers ---------------------------
 
-GuildRegistry::ConfigPtr GuildRegistry::ConstructConfigPtr(const json& guild)
+bool GuildRegistry::DoesGuildExist(dpp::snowflake id) const
 {
-    auto mailerType = Mailer::StringToType(guild["mailer"]["type"].get<std::string>());
+    std::lock_guard<std::mutex> mapLock(mMapMutex);
+    if (mGuildIdToConfigMap.find(id) == mGuildIdToConfigMap.end())
+        return false;
 
-    return std::make_shared<const Config>(Config{
-        guild["allowedDomains"].get<std::vector<std::string>>(),
+    return true;
+}
+
+/*
+* This function takes a guild ID, opens the json file and pulls the nohlmann guild object
+* Then it calls your edit function to modify the guild's JSON configuration
+* After editing the json it writes to file and writes to the map with a new ConfigPtr
+* All json and file failures are caught and returned to the results enum
+*/
+GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
+{
+    std::unique_lock<std::mutex> jsonLock(mJsonMutex);
+    std::ifstream file(Env::getVar("CONFIG_FILE"));
+    ConfigPtr configPtr = nullptr;
+
+    if (!file.is_open())
+    {
+        std::cerr << "Could not open the file!" << std::endl;
+        return ConfigResult::FileReadFailure;
+    }
+    try
+    {
+        json configJson = json::parse(file);
+        file.close(); // TODO: is this good practice?
+        auto& guild = configJson[ConfigKeys::cGuilds][std::to_string(static_cast<uint64_t>(id))];
+
+        edit(guild); // Call the provided edit function to modify the guild's JSON configuration
+
+        configPtr = ConfigPtrFromJson(guild); // Construct config object with new json values
+        if (!WriteToConfigFile(configJson)) return ConfigResult::FileWriteFailure; // Write to disk
+
+        std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
+		mGuildIdToConfigMap[id] = std::move(configPtr); // Note: this acts as an insert if the guild doesn't exist before calling this function
+
+        return ConfigResult::Pass;
+    }
+    catch (...)
+    {
+        HandleExceptions();
+        return ConfigResult::JsonException;
+    }
+}
+
+GuildRegistry::ConfigPtr GuildRegistry::ConfigPtrFromJson(const json& guild)
+{
+    auto mailerType = Mailer::StringToType(guild.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::cType).get<std::string>());
+
+    return std::make_shared<const Config>(Config
+    {
+        guild.at(ConfigKeys::cAllowedDomains).get<std::vector<std::string>>(),
         AllocateMailer(guild, mailerType),
-        ConvertJsonId(guild["verifiedRoleId"]),
+        ConvertJsonId(guild.at(ConfigKeys::cVerifiedRoleId)),
         mailerType
     });
 }
@@ -188,11 +146,11 @@ std::unique_ptr<const Mailer::IMailer> GuildRegistry::AllocateMailer(const json&
         {
             return std::make_unique<Mailer::SMTP>
             (
-                guildJson["mailer"]["host"].get<std::string>(),
-                std::stoul(guildJson["mailer"]["port"].get<std::string>()),
-                guildJson["mailer"]["username"].get<std::string>(),
-                guildJson["mailer"]["password"].get<std::string>(),
-                guildJson["mailer"]["displayName"].get<std::string>()
+                guildJson[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cHost].get<std::string>(),
+                std::stoul(guildJson[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPort].get<std::string>()),
+                guildJson[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cUsername].get<std::string>(),
+                guildJson[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPassword].get<std::string>(),
+                guildJson[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cDisplayName].get<std::string>()
             );
             break;
         }
@@ -206,72 +164,9 @@ dpp::snowflake GuildRegistry::ConvertJsonId(const json& jsonItem) const
 
 // --------------------------- AddGuildConfig + Helpers ---------------------------
 
-//bool GuildRegistry::AddGuildConfig(dpp::snowflake id, Config config)
-//{
-//    std::unique_lock<std::mutex> jsonLock(mJsonMutex);
-//    std::ifstream file(Env::getVar("CONFIG_FILE"));
-//
-//    if (!file.is_open())
-//    {
-//        std::cerr << "Could not open the file!" << std::endl;
-//        return false;
-//    }
-//    try
-//    {
-//        json configJson = json::parse(file);
-//        file.close(); // TODO: is this good practice?
-//        UpdateJson(configJson, id, config);
-//        if (!WriteToConfigFile(configJson))
-//            return false;
-//
-//        jsonLock.unlock();
-//        UpdateMapConfigPtr(id, std::move(config));
-//        return true;
-//    }
-//    catch (...)
-//    {
-//        HandleExceptions();
-//        return false;
-//    }
-//}
-
-void GuildRegistry::UpdateJson(json& json, dpp::snowflake id, const Config& config) const
+bool GuildRegistry::WriteToConfigFile(json& configJson) const 
 {
-    // Update main fields
-    auto& guild = json["guilds"][std::to_string(static_cast<uint64_t>(id))];
-    guild["verifiedRoleId"] = std::to_string(static_cast<uint64_t>(config.verifiedRoleId));
-    guild["allowedDomains"] = config.domains;
-    guild["mailer"].clear(); // Reset mailer section incase update changes mailer type
-    guild["mailer"]["type"] = Mailer::TypeToString(config.mailerType);
-
-    // Case specific mailer fields based on mailer type
-    UpdateJsonMailerCases(guild, config);
-}
-
-void GuildRegistry::UpdateJsonMailerCases(json& guild, const Config& config) const
-{
-    switch (config.mailerType) // Mailer json switch statement
-    {
-    case Mailer::Type::Console:
-    {
-        break;
-    }
-    case Mailer::Type::SMTP:
-    {
-        auto mailer = dynamic_cast<const Mailer::SMTP*>(config.mailer.get()); // Retrieve mailer data
-
-        guild["mailer"]["host"] = mailer->GetHost();
-        guild["mailer"]["port"] = std::to_string(mailer->GetPort());
-        guild["mailer"]["username"] = mailer->GetUsername();
-        guild["mailer"]["password"] = mailer->GetPassword();
-        guild["mailer"]["displayName"] = mailer->GetDisplayName();
-        break;
-    }
-    }
-}
-
-bool GuildRegistry::WriteToConfigFile(json& configJson) const
-{
+    // Lock jsonMutex before calling this function
     std::string fileStr = configJson.dump(4) + '\n'; // Convert JSON data to string
 
     std::ofstream outputFile(Env::getVar("CONFIG_FILE"), std::ios::binary);
@@ -285,13 +180,6 @@ bool GuildRegistry::WriteToConfigFile(json& configJson) const
     bool success = outputFile.good(); // I/O Error check
     outputFile.close();
     return success;
-}
-
-void GuildRegistry::UpdateMapConfigPtr(dpp::snowflake id, Config config)
-{
-    auto entry = std::make_shared<const Config>(std::move(config));
-    std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock pointer swap
-    mGuildIdToConfigMap[id] = std::move(entry);
 }
 
 // ------------------- DEBUG -------------------

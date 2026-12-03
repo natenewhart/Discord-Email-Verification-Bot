@@ -23,35 +23,31 @@ public:
 		Mailer::Type mailerType;                       // SMTP, Console, etc
 	};
 	using ConfigPtr = std::shared_ptr<const Config>; // Point to const Config immutable read access
-	enum class UpdateResults
+	enum class ConfigResult
 	{
-		Pass, GuildIdNotFound, FileReadFailure, FileWriteFailure, JsonException
+		Pass, FileReadFailure, FileWriteFailure, JsonException,
+		GuildNotFound, GuildAlreadyExists // Custom public wrapper return types not returned by EditConfig
 	};
 
 public:
 	GuildRegistry();
 	bool GetStatus() const; // File load on construction status
 
+	bool DoesGuildExist(dpp::snowflake id) const; // Check if guild exists in map
 	ConfigPtr Get(dpp::snowflake guildId) const; // Return guild data given inputted guild id
 	const auto& GetAll() const { return mGuildIdToConfigMap; } // TODO: is this thread safe?
-	//bool AddGuild(dpp::snowflake id, Config config);    // One time guild setup; add guild to config json file
-	//bool UpdateGuild(dpp::snowflake id, Config config); // Add guild & check for existing guild id
-	bool UpdateConfigFeild(dpp::snowflake id, std::string_view fieldName, std::string fieldValue); // Update specific config field in json file and map
-	UpdateResults UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit);
+	ConfigResult CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create); // Create new guild config; only runs if guild doesn't exist
+	ConfigResult UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit);   // Edit config values given edit function; will not run if guild doesn't exist
 
 private:
-	ConfigPtr ConstructConfigPtr(const json& guild); // ConfigPtr constructor using json data
+	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
+
+	ConfigPtr ConfigPtrFromJson(const json& guild); // ConfigPtr constructor using json data
 
 	std::unique_ptr<const Mailer::IMailer> AllocateMailer(const json& guildJson, Mailer::Type type) const;
 	dpp::snowflake ConvertJsonId(const json& jsonItem) const;
 
-	//bool AddGuildConfig(dpp::snowflake id, Config config); // Private add guild member
-
-	// UpdateGuild Helpers
-	void UpdateJson(json& json, dpp::snowflake id, const Config& config) const; // Update json object with new config values
-	void UpdateJsonMailerCases(json& guild, const Config& config) const; // Updating json object case basis for each IMailer child type
 	bool WriteToConfigFile(json& configJson) const; // Write json file updates to disk
-	void UpdateMapConfigPtr(dpp::snowflake id, Config config); // Allocate config unique ptr and swap into map
 
 private:
 	bool mFileStatus; // File load on construction boolean

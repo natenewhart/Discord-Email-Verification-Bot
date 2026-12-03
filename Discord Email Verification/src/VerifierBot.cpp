@@ -3,13 +3,14 @@
 #include <vector>
 #include <string>
 #include <sstream>
+#include "ConfigKeys.h"
 
 // Helper forward declarations
 // TODO: remove this
 static inline std::string joinStrings(const std::vector<std::string>& strings);
 
 VerifierBot::VerifierBot()
-	: mStatus(mGuildData.GetStatus())
+	: mStatus(mGuildRegistry.GetStatus())
 	, mBot(Env::getVar("BOT_TOKEN"))
 {
 	mBot.on_log(dpp::utility::cout_logger());
@@ -27,57 +28,317 @@ void VerifierBot::Start()
 	mBot.start(dpp::st_wait);
 }
 
-// ------------------- Main -------------------
+// ------------------- On Ready & Slash Command Creation -------------------
 
 void VerifierBot::OnReady(const dpp::ready_t& event)
 {
 	if (dpp::run_once<struct register_bot_commands>())
 	{
-		// TODO: make sure that the verify input has 254 character max or whatever
-		// limit the confirm max to the 6 digit code limit. Also make the constants in Verify.h accessable somehow publicly idk
-		dpp::slashcommand verify("verify", "Enter your email", mBot.me.id);
-		verify.add_option(dpp::command_option(dpp::co_string, "email", "Your email address", true));
-
-		dpp::slashcommand confirm("confirm", "Enter the code you received by email", mBot.me.id);
-		confirm.add_option(dpp::command_option(dpp::co_string, "code", "The code from your email", true));
-
-		dpp::slashcommand config("config", "Change Settings", mBot.me.id);
-		config.set_default_permissions(dpp::p_administrator).set_dm_permission(false); // Default admin permissions
-		config.add_option(dpp::command_option(dpp::co_sub_command, "role", "Change the verified role")
-						  .add_option(dpp::command_option(dpp::co_role, "role", "New verified role", true)));
-		config.add_option(dpp::command_option(dpp::co_sub_command, "domains", "Change the allowed email domains")
-						  .add_option(dpp::command_option(dpp::co_string, "domains", "Comma separated", true)));
-		config.add_option(dpp::command_option(dpp::co_sub_command, "show", "Show the current settings"));
-
-		dpp::command_option mailerSub(dpp::co_sub_command, "email", "Set the email sender");
-
-		mailerSub.add_option(dpp::command_option(dpp::co_string, "type", "Mailer type", true)
-							 .add_choice(dpp::command_option_choice("SMTP", std::string("smtp")))
-							 .add_choice(dpp::command_option_choice("Console", std::string("console"))));
-		                     
-		mailerSub.add_option(dpp::command_option(dpp::co_string, "host", "SMTP host", false));
-		mailerSub.add_option(dpp::command_option(dpp::co_integer, "port", "SMTP port (default value 587)", false)
-							 .set_min_value(1).set_max_value(65535));
-		mailerSub.add_option(dpp::command_option(dpp::co_string, "username", "Login / from address", false));
-		mailerSub.add_option(dpp::command_option(dpp::co_string, "display_name", "Sender name (optional)", false));
-		mailerSub.add_option(dpp::command_option(dpp::co_string, "password", "Password", false));
-		config.add_option(mailerSub);
-
-
-		const std::vector<dpp::slashcommand> commands{ verify, confirm, config };
+		std::vector<dpp::slashcommand> commands{ BuildSetupCommand(), BuildConfigCommand(), BuildVerifyCommand(), BuildConfirmCommand() };
+		for (auto& command : commands) // Set all commands to only be usable in guilds
+		{
+			command.set_interaction_contexts({ dpp::itc_guild });
+		}
 
 		// TODO: bulk command create not per guild; this is placeholder for faster debugging
-		for (const auto& [id, _] : mGuildData.GetAll()) // Add guild commands to each guild
+		// TODO: remove duplicate bulk commands & guild specific commands of same name
+		for (const auto& [id, _] : mGuildRegistry.GetAll()) // Add guild commands to each guild individually
 			mBot.guild_bulk_command_create(commands, dpp::snowflake(id));
 	}
 }
 
-void VerifierBot::OnSlashCommand(const dpp::slashcommand_t & event)
+// ---- Setup and Config SMTP Input Helpers ----
+
+struct SMTPInput
+{
+	std::string host;
+	uint64_t port = 587; // Default
+	std::string username;
+	std::string displayName;
+	std::string password;
+};
+
+static inline void addSMTPCommandOptions(dpp::command_option& sub) // Add SMTP sub command options to a given sub command
+{
+	sub.add_option(dpp::command_option(dpp::co_string, "host", "SMTP host", false))
+		.add_option(dpp::command_option(dpp::co_integer, "port", "SMTP port (default value 587)", false)
+					.set_min_value(1).set_max_value(65535))
+		.add_option(dpp::command_option(dpp::co_string, "username", "Login / from address", false))
+		.add_option(dpp::command_option(dpp::co_string, "display_name", "Sender name (optional)", false))
+		.add_option(dpp::command_option(dpp::co_string, "password", "Password", false));
+}
+
+static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub) // Parse the smtp command options from above into SMTPInput struct
+{
+	SMTPInput input;
+	input.port = 587; // default
+	for (const auto& opt : sub.options) // Iterate over possible sub options
+	{
+		if      (opt.name == "host")         input.host        = std::get<std::string>(opt.value);
+		else if (opt.name == "port")         input.port        = std::get<int64_t>    (opt.value);
+		else if (opt.name == "username")     input.username    = std::get<std::string>(opt.value);
+		else if (opt.name == "password")     input.password    = std::get<std::string>(opt.value);
+		else if (opt.name == "display_name") input.displayName = std::get<std::string>(opt.value);
+	}
+	return input;
+}
+
+// TODO: add checker which validates if the SMTPInput struct took valid inputs from the user (early stoppage)
+
+// ---- ----
+
+dpp::slashcommand VerifierBot::BuildSetupCommand() const
+{
+	dpp::slashcommand setup("setup", "Set up the bot for this server", mBot.me.id);
+	setup.set_default_permissions(dpp::p_administrator).set_dm_permission(false); // Default admin permissions
+
+	// Options every setup command must take
+	auto addShared = [](dpp::command_option& sub) -> dpp::command_option&
+	{
+		return sub
+			.add_option(dpp::command_option(dpp::co_role, "role", "Role given after verifying", true))
+			.add_option(dpp::command_option(dpp::co_string, "domains", "Allowed domains, comma separated (e.g. school.edu,uni.edu)", true));
+	};
+
+	// /setup console
+	dpp::command_option console(dpp::co_sub_command, "console", "Print codes to the bot console (testing)");
+	addShared(console);
+
+	// /setup smtp
+	dpp::command_option smtp(dpp::co_sub_command, "smtp", "Send codes by email over SMTP");
+	addShared(smtp);
+	addSMTPCommandOptions(smtp);
+
+	setup.add_option(console).add_option(smtp);
+	return setup;
+}
+
+dpp::slashcommand VerifierBot::BuildConfigCommand() const
+{
+	dpp::slashcommand config("config", "Change Settings", mBot.me.id);
+	config.set_default_permissions(dpp::p_administrator).set_dm_permission(false); // Default admin permissions
+	config.add_option(dpp::command_option(dpp::co_sub_command, "role", "Change the verified role")
+					  .add_option(dpp::command_option(dpp::co_role, "role", "New verified role", true)));
+	config.add_option(dpp::command_option(dpp::co_sub_command, "domains", "Change the allowed email domains")
+					  .add_option(dpp::command_option(dpp::co_string, "domains", "Comma separated", true)));
+	config.add_option(dpp::command_option(dpp::co_sub_command, "show", "Show the current settings"));
+
+	dpp::command_option mailerSub(dpp::co_sub_command, "email", "Set the email sender");
+
+	mailerSub.add_option(dpp::command_option(dpp::co_string, "type", "Mailer type", true)
+						 .add_choice(dpp::command_option_choice("SMTP", std::string("smtp")))
+						 .add_choice(dpp::command_option_choice("Console", std::string("console"))));
+	addSMTPCommandOptions(mailerSub);
+
+	config.add_option(mailerSub);
+
+	return config;
+}
+
+dpp::slashcommand VerifierBot::BuildVerifyCommand() const
+{
+    // TODO: make sure that the verify input has 254 character max or whatever
+	// limit the confirm max to the 6 digit code limit. Also make the constants in Verify.h accessable somehow publicly idk
+	dpp::slashcommand verify("verify", "Enter your email", mBot.me.id);
+	verify.add_option(dpp::command_option(dpp::co_string, "email", "Your email address", true));
+	return verify;
+}
+
+dpp::slashcommand VerifierBot::BuildConfirmCommand() const
+{
+	dpp::slashcommand confirm("confirm", "Enter the code you received by email", mBot.me.id);
+	confirm.add_option(dpp::command_option(dpp::co_string, "code", "The code from your email", true));
+	return confirm;
+}
+
+// ------------------- Slash Command Handling -------------------
+
+void VerifierBot::OnSlashCommand(const dpp::slashcommand_t& event)
 {
 	const std::string name = event.command.get_command_name();
-	if (name == "verify")  HandleVerify(event);
-	if (name == "confirm") HandleConfirm(event);
-	if (name == "config")  HandleConfig(event);
+
+	if (name != "setup")
+	{
+		if (!mGuildRegistry.DoesGuildExist(event.command.guild_id))
+		{
+			event.reply(dpp::message("This server isn't set up yet. An admin needs to run /setup.")
+						.set_flags(dpp::m_ephemeral));
+			return;
+		}
+	}
+	if      (name == "setup")   HandleSetup(event);
+	else if (name == "config")  HandleConfig(event);
+	else if (name == "verify")  HandleVerify(event);
+	else if (name == "confirm") HandleConfirm(event);
+}
+
+static inline void setGuildJsonSMTPMembers(json& guild, const SMTPInput& smtp)
+{
+	guild[ConfigKeys::cMailer] = json::object();
+	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType]              = "smtp";
+	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cHost]        = smtp.host;
+	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPort]        = std::to_string(smtp.port);
+	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cUsername]    = smtp.username;
+	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPassword]    = smtp.password;
+	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cDisplayName] = smtp.displayName;
+}
+
+void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
+{
+	if (!RequireAdminReply(event)) return; // User admin check and bot reply
+
+	dpp::command_interaction cmd = event.command.get_command_interaction();
+	auto& sub = cmd.options[0];   // the sub command they picked
+
+	//// TODO: add checks for valid input index numbers (using number is unsafe for now)
+	dpp::snowflake roleId  = sub.get_value<dpp::snowflake>(0);
+	std::string    domains = sub.get_value<std::string>(1);
+
+	std::vector<std::string> domainList = ParseDomains(domains);
+	if (domainList.empty())
+	{
+		event.reply(dpp::message("No domains given. Example: 'school.edu, example.com'")
+					.set_flags(dpp::m_ephemeral));
+		return;
+	}
+	auto setBaseFields = [&](json& guild) // Guild fields which are set for all mailer implementations
+	{
+		guild[ConfigKeys::cVerifiedRoleId] = std::to_string(static_cast<uint64_t>(roleId));
+		guild[ConfigKeys::cAllowedDomains] = domainList;
+	};
+
+	if (sub.name == "console")
+	{
+		auto results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields](json& guild)
+		{
+			setBaseFields(guild);
+			guild[ConfigKeys::cMailer] = json::object(); // Default mailer object
+			guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "console";
+		});
+		ReplyConfigResult(event, results, "Successfully set up bot with console mode.");
+	}
+	else if (sub.name == "smtp")
+	{
+		SMTPInput smtp = parseSMTPInput(sub);
+		auto results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields, &sub, &smtp](json& guild)
+		{
+			setBaseFields(guild);
+			setGuildJsonSMTPMembers(guild, smtp);
+		});;
+		ReplyConfigResult(event, results, "Successfully set up bot with SMTP mode.");
+	}
+}
+
+void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
+{
+	if (!RequireAdminReply(event)) return; // User admin check and bot reply
+
+	dpp::command_interaction cmd = event.command.get_command_interaction();
+	auto& sub = cmd.options[0];   // the sub command they picked
+
+	if (sub.name == "role")
+	{
+		dpp::snowflake roleId = sub.get_value<dpp::snowflake>(0);
+		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&roleId](json& guild) {guild.at(ConfigKeys::cVerifiedRoleId) = std::to_string(static_cast<uint64_t>(roleId)); });
+		ReplyConfigResult(event, results, "Verified role set to <@&" + std::to_string(static_cast<uint64_t>(roleId)) + ">.");
+	}
+	else if (sub.name == "domains")
+	{
+		// Split "a.com, b.com" into a trimmed list, skipping empty entries
+		std::vector<std::string> domainList = ParseDomains(sub.get_value<std::string>(0));
+		if (domainList.empty())
+		{
+			event.reply(dpp::message("No domains given. Example: /config domains school.edu, example.com")
+						.set_flags(dpp::m_ephemeral));
+			return;
+		}
+		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&domainList](json& guild) {guild.at(ConfigKeys::cAllowedDomains) = domainList; });
+		ReplyConfigResult(event, results, "Allowed domains set to: " + joinStrings(domainList));
+	}
+	else if (sub.name == "email")
+	{
+		std::string type;
+		for (const auto& opt : sub.options)
+			if (opt.name == "type") type = std::get<std::string>(opt.value);
+
+		if (type == "console")
+		{
+			auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [](json& guild) { guild[ConfigKeys::cMailer].clear(); guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "console"; });
+			ReplyConfigResult(event, results, "Email mode set to **console**. Verification codes will be printed to the bot's console instead of emailed (testing only).");
+		}
+		else if (type == "smtp")
+		{
+			SMTPInput smtp = parseSMTPInput(sub);
+			auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&smtp](json& guild)
+			{
+				setGuildJsonSMTPMembers(guild, smtp);
+			});
+			ReplyConfigResult(event, results, "Email mode set to **SMTP**. Sending from `" + smtp.username + "` via `" + smtp.host + ":" + std::to_string(smtp.port) + "`.");
+		}
+		else
+		{
+			event.reply(dpp::message("Unknown subcommand options.").set_flags(dpp::m_ephemeral));
+		}
+	}
+	else if (sub.name == "show")
+	{
+		if (!mGuildRegistry.DoesGuildExist(event.command.guild_id))
+		{
+			event.reply(dpp::message("This server has no configuration yet.").set_flags(dpp::m_ephemeral));
+			return;
+		}
+
+		auto guildPtr = GetGuild(event.command.guild_id);
+		std::string settings = "**Current settings**\n";
+		settings += "Verified role: " + (guildPtr->verifiedRoleId.empty()
+										 ? std::string("not set")
+										 : "<@&" + std::to_string(static_cast<uint64_t>(guildPtr->verifiedRoleId)) + ">") + "\n";
+		settings += "Allowed domains: " + (guildPtr->domains.empty()
+										   ? std::string("none")
+										   : joinStrings(guildPtr->domains)) + "\n";
+		settings += "Mailer: " + Mailer::TypeToString(guildPtr->mailerType);
+
+		event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
+	}
+	else
+	{
+		event.reply(dpp::message("Unknown subcommand.").set_flags(dpp::m_ephemeral));
+	}
+}
+
+std::string VerifierBot::DescribeConfigFailure(GuildRegistry::ConfigResult result)
+{
+	switch (result)
+	{
+	case GuildRegistry::ConfigResult::FileReadFailure:
+		return "Couldn't read the settings file. Check the bot logs.";
+	case GuildRegistry::ConfigResult::FileWriteFailure:
+		return "Couldn't save the settings file. Check the bot logs.";
+	case GuildRegistry::ConfigResult::JsonException:
+		return "The settings data was invalid. Check the bot logs.";
+	case GuildRegistry::ConfigResult::GuildNotFound:
+		return "This server isn't set up yet. Run /setup first.";
+	case GuildRegistry::ConfigResult::GuildAlreadyExists:
+		return "This server is already set up. Run /config to edit guild settings instead.";
+	default:
+		return "Unknown error. Check the bot logs.";
+	}
+}
+
+bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result, const std::string& failMsg)
+{
+	if (result == GuildRegistry::ConfigResult::Pass) return true;
+
+	std::string reason = DescribeConfigFailure(result);
+	std::string msg = failMsg.empty() ? reason : failMsg + " " + reason;
+	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
+	return false;
+}
+
+void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result, const std::string& successMsg, const std::string& failMsg)
+{
+	if (ReplyIfConfigFailed(event, result, failMsg))
+		event.reply(dpp::message(successMsg).set_flags(dpp::m_ephemeral));
 }
 
 void VerifierBot::HandleVerify(const dpp::slashcommand_t& event)
@@ -184,137 +445,31 @@ void VerifierBot::AddVerifiedRole(const dpp::slashcommand_t& event)
 	});
 }
 
-void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
+// ------------------- Helpers -------------------
+
+std::vector<std::string> VerifierBot::ParseDomains(const std::string& domains)
 {
-	// Check if user is admin
-	dpp::permission perms = event.command.get_resolved_permission(event.command.usr.id);
-	if (!perms.can(dpp::p_administrator))
+	std::vector<std::string> domainList;
+	std::stringstream input(domains);
+	std::string domain;
+	while (std::getline(input, domain, ','))
 	{
-		event.reply(dpp::message("You need Administrator to use this.").set_flags(dpp::m_ephemeral));
-		return;
+		const auto first = domain.find_first_not_of(" \t");
+		if (first == std::string::npos) continue;
+		const auto last = domain.find_last_not_of(" \t");
+		domainList.push_back(domain.substr(first, last - first + 1));
 	}
-
-	dpp::command_interaction cmd = event.command.get_command_interaction();
-	auto& sub = cmd.options[0];   // the sub command they picked
-
-	if (sub.name == "role")
-	{
-		dpp::snowflake roleId = sub.get_value<dpp::snowflake>(0);
-		auto results = mGuildData.UpdateConfig(event.command.guild_id, [&roleId](json& guild) {guild.at("verifiedRoleId") = std::to_string(static_cast<uint64_t>(roleId)); });
-
-		event.reply(dpp::message((results == GuildRegistry::UpdateResults::Pass)
-			? "Verified role set to <@&" + std::to_string(static_cast<uint64_t>(roleId)) + ">."
-			: "Couldn't update the verified role. Check the bot logs.")
-			.set_flags(dpp::m_ephemeral));
-	}
-	else if (sub.name == "domains")
-	{
-		// Split "a.com, b.com" into a trimmed list, skipping empty entries
-		std::vector<std::string> domainList;
-		std::stringstream input(sub.get_value<std::string>(0));
-		std::string domain;
-		while (std::getline(input, domain, ','))
-		{
-			const auto first = domain.find_first_not_of(" \t");
-			if (first == std::string::npos) continue;
-			const auto last = domain.find_last_not_of(" \t");
-			domainList.push_back(domain.substr(first, last - first + 1));
-		}
-		if (domainList.empty())
-		{
-			event.reply(dpp::message("No domains given. Example: /config domains school.edu, example.com")
-						.set_flags(dpp::m_ephemeral));
-			return;
-		}
-
-		// UpdateConfigFeild parses allowedDomains as a JSON array
-		auto results = mGuildData.UpdateConfig(event.command.guild_id, [&domainList](json& guild) {guild.at("allowedDomains") = domainList; });
-
-		event.reply(dpp::message((results == GuildRegistry::UpdateResults::Pass)
-			? "Allowed domains set to: " + joinStrings(domainList)
-			: "Couldn't update the allowed domains. Check the bot logs.")
-			.set_flags(dpp::m_ephemeral));
-	}
-	else if (sub.name == "email")
-	{
-		std::string type;
-		for (const auto& opt : sub.options)
-			if (opt.name == "type") type = std::get<std::string>(opt.value);
-
-		if (type == "console")
-		{
-			auto results = mGuildData.UpdateConfig(event.command.guild_id, [](json& guild) { guild["mailer"].clear(); guild["mailer"]["type"] = "console"; });
-
-			event.reply(dpp::message((results == GuildRegistry::UpdateResults::Pass)
-				? "Email mode set to **console**. Verification codes will be printed to the bot's console instead of emailed (testing only)."
-				: "Couldn't update the email mode. Check the bot logs.")
-				.set_flags(dpp::m_ephemeral));
-		}
-		else if (type == "smtp")
-		{
-			std::string host, username, password, displayName;
-			int64_t port = 587; // default
-
-			// TODO: user input checks for empty strings etc
-
-			for (const auto& opt : sub.options) // Iterate over possible sub options
-			{
-				if      (opt.name == "host")         host        = std::get<std::string>(opt.value);
-				else if (opt.name == "port")         port        = std::get<int64_t>(opt.value);
-				else if (opt.name == "username")     username    = std::get<std::string>(opt.value);
-				else if (opt.name == "password")     password    = std::get<std::string>(opt.value);
-				else if (opt.name == "display_name") displayName = std::get<std::string>(opt.value);
-			}
-
-			auto results = mGuildData.UpdateConfig(event.command.guild_id,
-			[&host, &port, &username, &password, &displayName](json& guild)
-			{
-				guild["mailer"]["type"] = "smtp";
-
-				guild["mailer"]["host"] = host;
-				guild["mailer"]["port"] = std::to_string(port);
-				guild["mailer"]["username"] = username;
-				guild["mailer"]["password"] = password;
-				guild["mailer"]["displayName"] = displayName;
-			});
-
-			event.reply(dpp::message((results == GuildRegistry::UpdateResults::Pass)
-				? "Email mode set to **SMTP**. Sending from `" + username + "` via `" + host + ":" + std::to_string(port) + "`."
-				: "Couldn't update the email settings. Check the bot logs.")
-				.set_flags(dpp::m_ephemeral));
-		}
-		else
-		{
-			event.reply(dpp::message("Unknown subcommand options.").set_flags(dpp::m_ephemeral));
-		}
-	}
-	else if (sub.name == "show")
-	{
-		GuildRegistry::ConfigPtr guild = GetGuild(event.command.guild_id);
-		if (!guild)
-		{
-			event.reply(dpp::message("This server has no configuration yet.").set_flags(dpp::m_ephemeral));
-			return;
-		}
-
-		std::string settings = "**Current settings**\n";
-		settings += "Verified role: " + (guild->verifiedRoleId.empty()
-			? std::string("not set")
-			: "<@&" + std::to_string(static_cast<uint64_t>(guild->verifiedRoleId)) + ">") + "\n";
-		settings += "Allowed domains: " + (guild->domains.empty()
-			? std::string("none")
-			: joinStrings(guild->domains)) + "\n";
-		settings += "Mailer: " + Mailer::TypeToString(guild->mailerType);
-
-		event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
-	}
-	else
-	{
-		event.reply(dpp::message("Unknown subcommand.").set_flags(dpp::m_ephemeral));
-	}
+	return domainList;
 }
 
-// ------------------- Helpers -------------------
+bool VerifierBot::RequireAdminReply(const dpp::slashcommand_t& event)
+{
+	if (event.command.get_resolved_permission(event.command.usr.id).can(dpp::p_administrator))
+		return true;
+
+	event.reply(dpp::message("You need Administrator to use this.").set_flags(dpp::m_ephemeral));
+	return false;
+}
 
 Mailer::Email VerifierBot::ConstructEmail(std::string to, std::string code)
 {
@@ -327,7 +482,7 @@ Mailer::Email VerifierBot::ConstructEmail(std::string to, std::string code)
 
 GuildRegistry::ConfigPtr VerifierBot::GetGuild(dpp::snowflake id) const
 {
-	return mGuildData.Get(id);
+	return mGuildRegistry.Get(id);
 }
 
 inline std::string joinStrings(const std::vector<std::string>& strings)

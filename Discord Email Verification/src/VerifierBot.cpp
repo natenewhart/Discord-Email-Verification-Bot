@@ -149,7 +149,7 @@ dpp::slashcommand VerifierBot::BuildConfigCommand() const
 	dpp::command_option mailerSub(dpp::co_sub_command, std::string(CommandNames::Config::cEmail), "Set the email sender");
 
 	mailerSub.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Config::Email::cType), "Mailer type", true)
-						 .add_choice(dpp::command_option_choice("SMTP", std::string(CommandNames::Config::Email::cSmtp)))
+						 .add_choice(dpp::command_option_choice("SMTP", std::string(CommandNames::Config::Email::cSMTP)))
 						 .add_choice(dpp::command_option_choice("Console", std::string(CommandNames::Config::Email::cConsole))));
 	addSMTPCommandOptions(mailerSub, false);
 
@@ -264,8 +264,8 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	else if (sub.name == CommandNames::Setup::cSmtp)
 	{
 		SMTPInput smtp = parseSMTPInput(sub);
-		if (!smtp.port) smtp.port =	Mailer::SMTP::Defaults::cPort;
-		if (!smtp.displayName) smtp.displayName = Mailer::SMTP::Defaults::cDisplayName;
+		if (!smtp.port) smtp.port =	Mailer::Defaults::cPort;
+		if (!smtp.displayName) smtp.displayName = Mailer::Defaults::cDisplayName;
 		auto results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields, &sub, &smtp](json& guild)
 		{
 			setBaseFields(guild);
@@ -313,7 +313,7 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
 			auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [](json& guild) { guild[ConfigKeys::cMailer].clear(); guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "console"; });
 			ReplyConfigResult(event, results, "Email mode set to **console**. Verification codes will be printed to the bot's console instead of emailed (testing only).");
 		}
-		else if (type == CommandNames::Config::Email::cSmtp)
+		else if (type == CommandNames::Config::Email::cSMTP)
 		{
 			SMTPInput smtp = parseSMTPInput(sub);
 			auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&smtp](json& guild)

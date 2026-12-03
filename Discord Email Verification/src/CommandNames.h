@@ -44,7 +44,7 @@ namespace CommandNames
 			
 			// The two choices for the email subcommand type option
 			inline constexpr std::string_view cConsole = "console";
-			inline constexpr std::string_view cSmtp    = "smtp";
+			inline constexpr std::string_view cSMTP    = "smtp";
 		}
 	}
 	namespace SMTPOption

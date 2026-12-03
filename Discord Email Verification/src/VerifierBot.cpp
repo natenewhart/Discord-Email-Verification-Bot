@@ -179,20 +179,19 @@ void VerifierBot::OnSlashCommand(const dpp::slashcommand_t& event)
 {
 	const std::string name = event.command.get_command_name();
 
-	if (name != "setup" && name != "help") // Only allow setup and help commands if the guild isn't set up yet
-	{
-		if (!mGuildRegistry.DoesGuildExist(event.command.guild_id))
-		{
-			event.reply(dpp::message("This server isn't set up yet. An admin needs to run /setup.")
-						.set_flags(dpp::m_ephemeral));
-			return;
-		}
-	}
 	if (name == "setup")   HandleSetup  (event);
 	if (name == "config")  HandleConfig (event);
-	if (name == "verify")  HandleVerify (event);
-	if (name == "confirm") HandleConfirm(event);
 	if (name == "help")    HandleHelp(event);
+
+    // Everything below requires setup server
+	if (!mGuildRegistry.DoesGuildExist(event.command.guild_id))
+	{
+		event.reply(dpp::message("This server isn't set up yet. An admin needs to run /setup.")
+					.set_flags(dpp::m_ephemeral));
+		return;
+	}
+	if (name == "verify")  HandleVerify(event);
+	else if (name == "confirm") HandleConfirm(event);
 }
 
 void VerifierBot::HandleHelp(const dpp::slashcommand_t& event)

@@ -32,9 +32,20 @@ namespace CommandNames
 	{
 		// Sub Commands
 		inline constexpr std::string_view cRole    = "role";
+		namespace Option { inline constexpr std::string_view cRole = "role"; }
 		inline constexpr std::string_view cDomains = "domains";
+		namespace Option { inline constexpr std::string_view cDomains = "domains"; }
 		inline constexpr std::string_view cShow    = "show";
+
 		inline constexpr std::string_view cEmail   = "email";
+		namespace Email
+		{
+			inline constexpr std::string_view cType = "type"; // required option for email subcommand
+			
+			// The two choices for the email subcommand type option
+			inline constexpr std::string_view cConsole = "console";
+			inline constexpr std::string_view cSmtp    = "smtp";
+		}
 	}
 	namespace SMTPOption
 	{

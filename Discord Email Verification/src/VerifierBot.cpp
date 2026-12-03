@@ -141,16 +141,16 @@ dpp::slashcommand VerifierBot::BuildConfigCommand() const
 	dpp::slashcommand config(std::string(CommandNames::cConfig), "Change Settings", mBot.me.id);
 	config.set_default_permissions(dpp::p_administrator).set_dm_permission(false); // Default admin permissions
 	config.add_option(dpp::command_option(dpp::co_sub_command, std::string(CommandNames::Config::cRole), "Change the verified role")
-					  .add_option(dpp::command_option(dpp::co_role, std::string(CommandNames::Config::cRole), "New verified role", true)));
+					  .add_option(dpp::command_option(dpp::co_role, std::string(CommandNames::Config::Option::cRole), "New verified role", true)));
 	config.add_option(dpp::command_option(dpp::co_sub_command, std::string(CommandNames::Config::cDomains), "Change the allowed email domains")
-					  .add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Config::cDomains), "Comma separated", true)));
+					  .add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Config::Option::cDomains), "Comma separated", true)));
 	config.add_option(dpp::command_option(dpp::co_sub_command, std::string(CommandNames::Config::cShow), "Show the current settings"));
 
 	dpp::command_option mailerSub(dpp::co_sub_command, std::string(CommandNames::Config::cEmail), "Set the email sender");
 
-	mailerSub.add_option(dpp::command_option(dpp::co_string, "type", "Mailer type", true)
-						 .add_choice(dpp::command_option_choice("SMTP", std::string("smtp")))
-						 .add_choice(dpp::command_option_choice("Console", std::string("console"))));
+	mailerSub.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Config::Email::cType), "Mailer type", true)
+						 .add_choice(dpp::command_option_choice("SMTP", std::string(CommandNames::Config::Email::cSmtp)))
+						 .add_choice(dpp::command_option_choice("Console", std::string(CommandNames::Config::Email::cConsole))));
 	addSMTPCommandOptions(mailerSub, false);
 
 	config.add_option(mailerSub);
@@ -306,14 +306,14 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event)
 	{
 		std::string type;
 		for (const auto& opt : sub.options)
-			if (opt.name == "type") type = std::get<std::string>(opt.value);
+			if (opt.name == CommandNames::Config::Email::cType) type = std::get<std::string>(opt.value);
 
-		if (type == "console")
+		if (type == CommandNames::Config::Email::cConsole)
 		{
 			auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [](json& guild) { guild[ConfigKeys::cMailer].clear(); guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "console"; });
 			ReplyConfigResult(event, results, "Email mode set to **console**. Verification codes will be printed to the bot's console instead of emailed (testing only).");
 		}
-		else if (type == "smtp")
+		else if (type == CommandNames::Config::Email::cSmtp)
 		{
 			SMTPInput smtp = parseSMTPInput(sub);
 			auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&smtp](json& guild)

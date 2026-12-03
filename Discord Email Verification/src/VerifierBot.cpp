@@ -70,14 +70,14 @@ struct SMTPInput // Optional SMTP input struct for parsing the /setup smtp and /
 	std::optional<std::string> password;
 };
 
-static inline void addSMTPCommandOptions(dpp::command_option& sub) // Add SMTP sub command options to a given sub command
+static void addSMTPCommandOptions(dpp::command_option& sub, bool isRequired)
 {
-	sub.add_option(dpp::command_option(dpp::co_string, "host", "SMTP host", false))
-		.add_option(dpp::command_option(dpp::co_integer, "port", "SMTP port (default value 587)", false)
+	sub.add_option(dpp::command_option(dpp::co_string, "host", "SMTP host", isRequired))
+		.add_option(dpp::command_option(dpp::co_string, "username", "Login / from address", isRequired))
+		.add_option(dpp::command_option(dpp::co_string, "password", "Password", isRequired))
+		.add_option(dpp::command_option(dpp::co_integer, "port", "SMTP port (default 587)", false)
 					.set_min_value(1).set_max_value(65535))
-		.add_option(dpp::command_option(dpp::co_string, "username", "Login / from address", false))
-		.add_option(dpp::command_option(dpp::co_string, "display_name", "Sender name (optional)", false))
-		.add_option(dpp::command_option(dpp::co_string, "password", "Password", false));
+		.add_option(dpp::command_option(dpp::co_string, "display_name", "Sender name (optional)", false));
 }
 
 static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub) // Parse the smtp command options from above into SMTPInput struct
@@ -118,7 +118,7 @@ dpp::slashcommand VerifierBot::BuildSetupCommand() const
 	// /setup smtp
 	dpp::command_option smtp(dpp::co_sub_command, "smtp", "Send codes by email over SMTP");
 	addShared(smtp);
-	addSMTPCommandOptions(smtp);
+	addSMTPCommandOptions(smtp, true);
 
 	setup.add_option(console).add_option(smtp);
 	return setup;
@@ -139,7 +139,7 @@ dpp::slashcommand VerifierBot::BuildConfigCommand() const
 	mailerSub.add_option(dpp::command_option(dpp::co_string, "type", "Mailer type", true)
 						 .add_choice(dpp::command_option_choice("SMTP", std::string("smtp")))
 						 .add_choice(dpp::command_option_choice("Console", std::string("console"))));
-	addSMTPCommandOptions(mailerSub);
+	addSMTPCommandOptions(mailerSub, false);
 
 	config.add_option(mailerSub);
 
@@ -231,6 +231,7 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	else if (sub.name == "smtp")
 	{
 		SMTPInput smtp = parseSMTPInput(sub);
+		if (!smtp.port) smtp.port = 587; // Default port if not provided
 		auto results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields, &sub, &smtp](json& guild)
 		{
 			setBaseFields(guild);
@@ -419,8 +420,8 @@ void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event)
 	{
 	case Verify::ConfirmationResults::Pass: // TODO: add roll creation here for passing
 	{
-		event.reply(dpp::message("Confirmation successful!").set_flags(dpp::m_ephemeral));
 		AddVerifiedRole(event);
+		event.reply(dpp::message("Confirmation successful!").set_flags(dpp::m_ephemeral));
 		break;
 	}
 	case Verify::ConfirmationResults::UserNotFound:

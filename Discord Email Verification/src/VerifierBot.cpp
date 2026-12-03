@@ -179,7 +179,7 @@ void VerifierBot::OnSlashCommand(const dpp::slashcommand_t& event)
 {
 	const std::string name = event.command.get_command_name();
 
-	if (name != "setup" && name != "help")
+	if (name != "setup" && name != "help") // Only allow setup and help commands if the guild isn't set up yet
 	{
 		if (!mGuildRegistry.DoesGuildExist(event.command.guild_id))
 		{

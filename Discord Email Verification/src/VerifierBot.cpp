@@ -95,14 +95,51 @@ dpp::slashcommand VerifierBot::BuildHelpCommand() const
 
 // ---- Setup and Config SMTP Input Helpers ----
 
-static struct SMTPInput // Optional SMTP input struct for parsing the /setup smtp and /config email smtp sub commands
-{                // Fields are optional because user may only provide some members and the others need to default to their original values
-	std::optional<std::string> host;
-	std::optional<uint64_t>    port;
-	std::optional<std::string> username;
-	std::optional<std::string> displayName;
-	std::optional<std::string> password;
-};
+namespace
+{
+	struct SMTPInput // Optional SMTP input struct for parsing the /setup smtp and /config email smtp sub commands
+	{                // Fields are optional because user may only provide some members and the others need to default to their original values
+		std::optional<std::string> host;
+		std::optional<uint64_t>    port;
+		std::optional<std::string> username;
+		std::optional<std::string> displayName;
+		std::optional<std::string> password;
+	};
+
+	void addSMTPCommandOptions(dpp::command_option& sub, bool isRequired)
+	{
+		sub.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cHost), "SMTP host", isRequired)
+					   .set_min_length(3).set_max_length(static_cast<int64_t>(Verify::scMaxDomainLength)))
+			.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cUsername), "Login / from address", isRequired)
+						.set_min_length(3).set_max_length(static_cast<int64_t>(Verify::scMaxEmailLength)))
+			.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cPassword), "Password", isRequired)
+						.set_min_length(1).set_max_length(Mailer::Limits::cMaxPasswordLength))
+			.add_option(dpp::command_option(dpp::co_integer, std::string(CommandNames::SMTPOption::cPort), std::format("SMTP port (default {})", Mailer::Defaults::cPort), false)
+						.set_min_value(Mailer::Limits::cMinPort).set_max_value(Mailer::Limits::cMaxPort))
+			.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cDisplayName), "Sender name (optional)", false)
+						.set_min_length(1).set_max_length(Mailer::Limits::cMaxDisplayNameLength));
+	}
+
+	inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub, bool useDefaults) // Parse the smtp command options from above into SMTPInput struct
+	{
+		SMTPInput input;
+		for (const auto& opt : sub.options) // Iterate over possible sub options
+		{
+			if (opt.name == CommandNames::SMTPOption::cHost)        input.host = std::get<std::string>(opt.value);
+			else if (opt.name == CommandNames::SMTPOption::cPort)        input.port = std::get<int64_t>(opt.value);
+			else if (opt.name == CommandNames::SMTPOption::cUsername)    input.username = std::get<std::string>(opt.value);
+			else if (opt.name == CommandNames::SMTPOption::cPassword)    input.password = std::get<std::string>(opt.value);
+			else if (opt.name == CommandNames::SMTPOption::cDisplayName) input.displayName = std::get<std::string>(opt.value);
+		}
+		// Optional default setting
+		if (useDefaults)
+		{
+			if (!input.port)        input.port = Mailer::Defaults::cPort;
+			if (!input.displayName) input.displayName = Mailer::Defaults::cDisplayName;
+		}
+		return input;
+	}
+}
 
 static void addSMTPCommandOptions(dpp::command_option& sub, bool isRequired)
 {

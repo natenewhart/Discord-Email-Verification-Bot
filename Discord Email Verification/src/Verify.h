@@ -39,6 +39,7 @@ public:
 	struct ConfirmationError
 	{
 		ConfirmationErrorCode code;
+		std::optional<int> attemptsLeft;
 	};
 	using ConfirmationResult = std::expected<void, ConfirmationError>;
 private:

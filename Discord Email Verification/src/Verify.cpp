@@ -20,6 +20,10 @@ static inline std::unexpected<Verify::ConfirmationError> failConfirm(Verify::Con
 {
 	return std::unexpected<Verify::ConfirmationError>({ code });
 }
+static inline std::unexpected<Verify::ConfirmationError> failConfirm(Verify::ConfirmationError error)
+{
+	return std::unexpected<Verify::ConfirmationError>(error);
+}
 
 // ------------------------------ Main Public Functions ------------------------------
 Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email)
@@ -71,7 +75,7 @@ Verify::ConfirmationResult Verify::ConfirmUser(tUserId userId, const std::string
 		return failConfirm(ConfirmationErrorCode::TooManyAttempts);
 	}
 
-	return failConfirm(ConfirmationErrorCode::WrongCode);
+	return failConfirm({ ConfirmationErrorCode::WrongCode, scMaxConfirmationAttempts - data.confirmationAttempts });
 }
 
 std::string Verify::GetVerificationCode(tUserId userId)

@@ -498,13 +498,15 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 	event.thinking(true);
 
 	Mailer::SendResult emailResult = guild->mailer->Send(ConstructEmail(userEmail, *codeResults));
-
 	if (emailResult)
 	{
+		auto expiresAt = std::chrono::system_clock::now() + Verify::scVerificationLifetime;
+		auto expiresTs = std::chrono::duration_cast<std::chrono::seconds>(expiresAt.time_since_epoch()).count();
+
 		event.edit_original_response(dpp::message(std::format(
 			"Code sent to `{}`. Check your inbox, then run `/confirm <code>`.\n"
-			"Codes expire in {} minutes. If it doesn't arrive, check the address above for typos and run /verify again.",
-			userEmail, Verify::scVerificationLifetime.count())));
+			"Codes expire in <t:{}:R>. If it doesn't arrive, check the address above for typos and run /verify again.",
+			userEmail, expiresTs)));
 		return;
 	}
 	const auto& err = emailResult.error();
@@ -569,13 +571,15 @@ void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event, const GuildRe
 
 	// Handle error types
 	std::string msg;
-	switch (result.error().code)
+	const auto& err = result.error();
+	switch (err.code)
 	{
 	case Verify::ConfirmationErrorCode::UserNotFound:
 		msg = std::format("No active code. Codes expire after {} minutes, so use /verify to start over.", Verify::scVerificationLifetime.count());
 		break;
 	case Verify::ConfirmationErrorCode::WrongCode:
-		msg = "Incorrect code.";
+		msg = std::format("Incorrect code. {} attempt{} left.",
+						  *err.attemptsLeft, *err.attemptsLeft == 1 ? "" : "s");
 		break;
 	case Verify::ConfirmationErrorCode::TooManyAttempts:
 		msg = "Too many attempts. Start again with /verify.";

@@ -10,26 +10,23 @@
 #include "ConfigKeys.h"
 #include "EnvLoader.h"
 
-static inline void handleExceptions(); // JSON Exception catching
-static inline std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string failMsg = ""); // std::unexpected failure return helper
+static inline std::string handleExceptions(); // JSON Exception catching
+static inline std::expected<json, GuildRegistry::ConfigError> readConfigJson(); // Helper to read from file and save to json object with exception handling
+static inline std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
 static inline std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId); // Guild Validation helper. Return void on success and error message on failure
 
 GuildRegistry::GuildRegistry()
-	: mLoadStatus(false)
 {
-    std::ifstream file(Env::getVar("CONFIG_FILE"));
-    if (!file.is_open())
-    {
-        std::cerr << "Could not open the file!" << std::endl;
-        return;
-    }
     try
     {
-        json data = json::parse(file);
-        file.close(); // TODO: is this good practice?
+        auto configResult = readConfigJson();
+        if (!configResult)
+            throw std::runtime_error("Failed to load config file from disk");
+
+        auto& configJson = *configResult;
 
         std::lock_guard<std::mutex> lock(mMapMutex);
-        for (const auto& [guildId, guild] : data[ConfigKeys::cGuilds].items())
+        for (const auto& [guildId, guild] : configJson[ConfigKeys::cGuilds].items())
         {
             // DEBUG ONLY: skip guild ids with underscore in front
             if (guildId.empty() || guildId.front() == '_') continue; // "_" prefix marks a disabled/placeholder guild
@@ -52,20 +49,15 @@ GuildRegistry::GuildRegistry()
                 std::cerr << "Skipping guild " << guildId << ": " << e.what() << std::endl;
             }
         }
-		mLoadStatus = true;
     }
     catch (...)
     {
-        handleExceptions();
+        std::cerr << handleExceptions() << std::endl;
+        throw;
     }
 }
 
 // --------------------------- Public Members ---------------------------
-
-bool GuildRegistry::GetStatus() const
-{
-    return mLoadStatus;
-}
 
 GuildRegistry::ConfigPtr GuildRegistry::Find(dpp::snowflake guildId) const
 {
@@ -83,21 +75,27 @@ std::unordered_map<dpp::snowflake, GuildRegistry::ConfigPtr> GuildRegistry::GetA
     return mGuildIdToConfigMap;
 }
 
+static inline std::expected<std::ifstream, GuildRegistry::ConfigError> fileReadAndCheck()
+{
+    std::ifstream file(Env::getVar("CONFIG_FILE"));
+    if (!file.is_open())
+    {
+        std::cerr << "Could not open the file!" << std::endl;
+        return fail(GuildRegistry::ConfigErrorCode::FileReadFailure);
+    }
+    return file;
+}
+
 std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp::snowflake id)
 {
     std::lock_guard<std::mutex> jsonLock(mJsonMutex);
     if (!DoesGuildExist(id)) return fail(ConfigErrorCode::GuildNotFound);
 
-    std::ifstream file(Env::getVar("CONFIG_FILE"));
-    if (!file.is_open())
-    {
-        std::cerr << "Could not open the file!" << std::endl;
-        return fail(ConfigErrorCode::FileReadFailure);
-    }
     try
     {
-        json configJson = json::parse(file);
-        file.close();
+        auto configResult = readConfigJson();
+        if (!configResult) return std::unexpected(configResult.error());
+        auto& configJson = *configResult;
 
         configJson.at(ConfigKeys::cGuilds).erase(std::to_string(static_cast<uint64_t>(id))); // Remove guild from json
         if (!WriteToConfigFile(configJson)) return fail(ConfigErrorCode::FileWriteFailure);  // Write to disk
@@ -109,8 +107,8 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
     }
     catch (...)
     {
-        handleExceptions();
-        return fail(ConfigErrorCode::JsonException);
+        std::string errorMessage = handleExceptions();
+        return fail(ConfigErrorCode::JsonException, errorMessage);
     }
 }
 
@@ -129,7 +127,6 @@ GuildRegistry::ConfigResult GuildRegistry::UpdateConfig(dpp::snowflake id, const
 }
 
 // --------------------------- Generic Helpers ---------------------------
-
 
 /*
 * Note: This is a race prone function if used publicly.
@@ -153,17 +150,12 @@ bool GuildRegistry::DoesGuildExist(dpp::snowflake id) const
 */
 GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
-    // TODO: all fail() calls need to have error message added if applicable
-    std::ifstream file(Env::getVar("CONFIG_FILE"));
-    if (!file.is_open())
-    {
-        std::cerr << "Could not open the file!" << std::endl;
-        return fail(ConfigErrorCode::FileReadFailure);
-    }
     try
     {
-        json configJson = json::parse(file);
-        file.close();
+        auto configResult = readConfigJson();
+        if (!configResult) return std::unexpected(configResult.error());
+        auto& configJson = *configResult;
+
         auto& guild = configJson[ConfigKeys::cGuilds][std::to_string(static_cast<uint64_t>(id))];
 
         edit(guild); // Call the provided edit function to modify the guild's JSON configuration
@@ -180,8 +172,8 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
     }
     catch (...)
     {
-        handleExceptions();
-        return fail(ConfigErrorCode::JsonException);
+        std::string errorMessage = handleExceptions();
+        return fail(ConfigErrorCode::JsonException, errorMessage);
     }
 }
 
@@ -248,41 +240,32 @@ bool GuildRegistry::WriteToConfigFile(json& configJson) const
 
 // ------------------- Exception and Validation Helpers -------------------
 
-inline void handleExceptions() // Json exception catcher
+inline std::string handleExceptions() // Must be called from inside a catch block. Logs and returns a description
 {
-	try { throw; }
-    catch (const json::parse_error& e) // Triggered by invalid JSON syntax (e.g., missing quotes or trailing commas)
-    {
-        std::cerr << "JSON Syntax Error: " << e.what() << '\n'
-            << "Byte position of error: " << e.byte << '\n';
-    }
-    catch (const json::out_of_range& e) // Triggered when .at("key") cannot find the requested key
-    {
-        std::cerr << "Missing Key Error: " << e.what() << '\n';
-    }
-    catch (const json::type_error& e) // Triggered when the JSON value type doesn't match the C++ type
-    {
-        std::cerr << "Type Mismatch Error: " << e.what() << '\n';
-    }
-    catch (const json::exception& e) // Catch all other nlohmann::json errors
-    {
-        std::cerr << "General JSON Error: " << e.what() << '\n';
-    }
-	catch (const std::exception& e) // Catch all other standard exceptions
-    {
-        std::cerr << "Exception: " << e.what() << '\n';
-    }
-    catch (...)
-    {
-        std::cerr << "Unknown exception\n";
-    }
+    std::string msg;
+    try { throw; }
+    catch (const json::parse_error&  e) { msg = std::format("JSON syntax error at byte {}: {}", e.byte, e.what()); } // Missing quotes, trailing commas
+    catch (const json::out_of_range& e) { msg = std::string("Missing key: ") + e.what(); }                           // .at("key") not found
+    catch (const json::type_error&   e) { msg = std::string("Type mismatch: ") + e.what(); }                         // JSON type doesn't match C++ type
+    catch (const json::exception&    e) { msg = std::string("JSON error: ") + e.what(); }                            // Other nlohmann errors
+    catch (const std::exception&     e) { msg = std::string("Exception: ") + e.what(); }
+    catch (...) { msg = "Unknown exception"; }
+
+    return msg;
+}
+
+static inline std::expected<json, GuildRegistry::ConfigError> readConfigJson() // May throw on bad JSON; mandatory that you call inside a try
+{
+    std::ifstream file(Env::getVar("CONFIG_FILE"));
+    if (!file.is_open())
+        return fail(GuildRegistry::ConfigErrorCode::FileReadFailure, "could not open config file");
+    return json::parse(file);
 }
 
 inline std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string failMsg)
 {
     return std::unexpected(GuildRegistry::ConfigError{ code, std::move(failMsg) });
 }
-
 
 static inline bool isControlChar(unsigned char c)
 {

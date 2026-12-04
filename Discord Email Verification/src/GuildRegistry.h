@@ -44,7 +44,6 @@ public:
 
 public:
 	GuildRegistry();
-	bool GetStatus() const; // File load on construction status
 
 	bool DoesGuildExist(dpp::snowflake id) const; // Check if guild exists in map
 	ConfigPtr Find(dpp::snowflake guildId) const; // Find and return guild data given inputted guild id, if not present return nullptr
@@ -54,6 +53,7 @@ public:
 	ConfigResult UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit);   // Edit config values given edit function; will not run if guild doesn't exist
 
 private:
+	// NOT DISK THREAD SAFE: use json mutex before calling
 	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
 
 	ConfigPtr ConfigPtrFromJson(const json& guild); // ConfigPtr constructor using json data
@@ -64,7 +64,6 @@ private:
 	bool WriteToConfigFile(json& configJson) const; // Write json file updates to disk
 
 private:
-	bool mLoadStatus; // File load on construction boolean
 	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;
 	mutable std::mutex mMapMutex;  // Lock when accessing mGuildIdToConfigMap
 	mutable std::mutex mJsonMutex; // Lock when reading and writing to json file

@@ -71,19 +71,10 @@ std::string Env::getVar(const std::string& name)
 {
 	std::string value;
 	if (!detail::tryGetVar(name.c_str(), value))
-	{
-		try{ 
-			throw std::runtime_error("Environment variable not found: " + name);
-		}
-		// TODO: remove on release
-		catch (const std::runtime_error& err)
-		{
-			std::cout << "error: " << err.what() << std::endl;
-		}
-	}
+		throw std::runtime_error("Environment variable not found: " + name);
+
 	return value;
 }
-
 inline bool Env::hasVar(const char* name)
 {
 	std::string _;

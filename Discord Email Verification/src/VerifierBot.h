@@ -51,7 +51,7 @@ private:
 	// ---------------- /confirm ----------------
 	dpp::slashcommand BuildConfirmCommand() const;
 	void HandleConfirm  (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
-	void AddVerifiedRole(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
+	void AddVerifiedRoleAndReply(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
 
 	// ---------------- Config result replies (used by /setup and /config) ----------------
 	static std::string DescribeConfigErrorCode(GuildRegistry::ConfigErrorCode result); // Describe the failure reason of a GuildRegistry::ConfigResult

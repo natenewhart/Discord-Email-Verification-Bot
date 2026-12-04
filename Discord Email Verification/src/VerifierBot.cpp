@@ -106,7 +106,7 @@ namespace
 		std::optional<std::string> password;
 	};
 
-	void addSMTPCommandOptions(dpp::command_option& sub, bool isRequired)
+	inline void addSMTPCommandOptions(dpp::command_option& sub, bool isRequired)
 	{
 		sub.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cHost), "SMTP host", isRequired)
 					   .set_min_length(3).set_max_length(static_cast<int64_t>(Verify::scMaxDomainLength)))
@@ -140,50 +140,6 @@ namespace
 		return input;
 	}
 }
-
-static void addSMTPCommandOptions(dpp::command_option& sub, bool isRequired)
-{
-	sub.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cHost), "SMTP host", isRequired)
-				   .set_min_length(3).set_max_length(static_cast<int64_t>(Verify::scMaxDomainLength)))
-		.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cUsername), "Login / from address", isRequired)
-					.set_min_length(3).set_max_length(static_cast<int64_t>(Verify::scMaxEmailLength)))
-		.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cPassword), "Password", isRequired)
-					.set_min_length(1).set_max_length(Mailer::Limits::cMaxPasswordLength))
-		.add_option(dpp::command_option(dpp::co_integer, std::string(CommandNames::SMTPOption::cPort), std::format("SMTP port (default {})", Mailer::Defaults::cPort), false)
-					.set_min_value(Mailer::Limits::cMinPort).set_max_value(Mailer::Limits::cMaxPort))
-		.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cDisplayName), "Sender name (optional)", false)
-					.set_min_length(1).set_max_length(Mailer::Limits::cMaxDisplayNameLength));
-}
-
-static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub, bool useDefaults) // Parse the smtp command options from above into SMTPInput struct
-{
-	SMTPInput input;
-	for (const auto& opt : sub.options) // Iterate over possible sub options
-	{
-		if      (opt.name == CommandNames::SMTPOption::cHost)        input.host        = std::get<std::string>(opt.value);
-		else if (opt.name == CommandNames::SMTPOption::cPort)        input.port        = std::get<int64_t>    (opt.value);
-		else if (opt.name == CommandNames::SMTPOption::cUsername)    input.username	   = std::get<std::string>(opt.value);
-		else if (opt.name == CommandNames::SMTPOption::cPassword)    input.password	   = std::get<std::string>(opt.value);
-		else if (opt.name == CommandNames::SMTPOption::cDisplayName) input.displayName = std::get<std::string>(opt.value);
-	}
-	// Optional default setting
-	if (useDefaults)
-	{
-		if (!input.port)        input.port        = Mailer::Defaults::cPort;
-		if (!input.displayName) input.displayName = Mailer::Defaults::cDisplayName;
-	}
-	return input;
-}
-
-// TODO:
-//static struct SMTPInputValidation
-//{
-//	bool wasValid = false;
-//	std::string errorMsg;
-//};
-//static inline bool validateSMTPInput(const SMTPInput& input)
-//{
-//}
 
 // TODO: add checker which validates if the SMTPInput struct took valid inputs from the user (early stoppage)
 
@@ -599,8 +555,7 @@ void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event, const GuildRe
 	Verify::ConfirmationResult result = mVerifier.ConfirmUser(userId, verificationCode);
 	if (result)
 	{
-		AddVerifiedRole(event, guild);
-		event.reply(dpp::message("Confirmation successful!").set_flags(dpp::m_ephemeral));
+		AddVerifiedRoleAndReply(event, guild);
 		return;
 	}
 
@@ -621,23 +576,23 @@ void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event, const GuildRe
 	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 }
 
-void VerifierBot::AddVerifiedRole(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
+void VerifierBot::AddVerifiedRoleAndReply(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
 {
-	auto userId = event.command.usr.id;
-	dpp::snowflake guildId = event.command.guild_id;
+	event.thinking(true);
+
+	auto userId                   = event.command.usr.id;
+	dpp::snowflake guildId        = event.command.guild_id;
 	dpp::snowflake verifiedRoleId = guild->verifiedRoleId;
 
 	mBot.guild_member_add_role(guildId, userId, verifiedRoleId, [event, this](const dpp::confirmation_callback_t& callback)
 	{
-		if (callback.is_error())
+		if (callback.is_error()) // Add role failure
 		{
 			mBot.log(dpp::ll_error, "Failed to add role: " + callback.get_error().message);
-			//event.reply("Failed to add role: " + callback.get_error().message);
+			event.edit_original_response(dpp::message("Your code was correct, but I couldn't give you the role. Please tell a server admin."));
+			return;
 		}
-		//else
-		//{
-		//	event.reply("Role added successfully!");
-		//}
+		event.edit_original_response(dpp::message("You're verified!"));
 	});
 }
 

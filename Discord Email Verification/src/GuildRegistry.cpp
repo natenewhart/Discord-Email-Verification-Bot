@@ -101,8 +101,6 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
 GuildRegistry::ConfigResult GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
 {
     std::lock_guard<std::mutex> jsonLock(mJsonMutex);
-    if (DoesGuildExist(id)) return fail(ConfigErrorCode::GuildAlreadyExists);
-
     return EditConfig(id, create);
 }
 

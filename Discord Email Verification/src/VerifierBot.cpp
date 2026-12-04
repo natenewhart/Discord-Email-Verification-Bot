@@ -272,6 +272,7 @@ static inline void setGuildJsonSMTPMembers(json& guild, const SMTPInput& smtp)
 void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 {
 	if (!RequireAdminReply(event)) return; // User admin check and bot reply
+	const bool replacingExisting = mGuildRegistry.DoesGuildExist(event.command.guild_id);
 
 	dpp::command_interaction cmd = event.command.get_command_interaction();
 	auto& sub = cmd.options[0];   // the sub command they picked
@@ -326,6 +327,11 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 		+ "Allowed domains: " + joinStrings(guildPtr->domains)
 		+ mailerDetails;
 
+	if (replacingExisting) // If doing an overwrite setup warns the user
+	{
+		msg += "\n\xE2\x9A\xA0\xEF\xB8\x8F This replaced the server's previous settings."; // Warning symbol
+		mBot.log(dpp::ll_warning, "Guild " + event.command.guild_id.str() + " re-ran /setup; existing config replaced.");
+	}
 	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 }
 

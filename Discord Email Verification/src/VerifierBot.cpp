@@ -542,7 +542,7 @@ void VerifierBot::ReplyVerifierSubmitFail(const dpp::slashcommand_t& event, cons
 		msg = "That doesn't look like a valid email address. Example: you@school.edu";
 		break;
 	case Verify::SubmissionErrorCode::CooldownFailure:
-		msg = std::format("You're doing that too fast. Please wait {}s and try again.", Verify::scSubmissionCooldown.count());
+		msg = std::format("You're doing that too fast. Please wait {} and try again.", *result.cooldownDuration);
 		break;
 	default:
 		msg = "Something went wrong. Please try again.";

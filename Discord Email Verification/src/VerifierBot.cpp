@@ -10,6 +10,10 @@
 // TODO: remove this
 static inline std::string joinStrings(const std::vector<std::string>& strings);
 
+// Discord input limits for the domains list option
+static constexpr int64_t cMinDomainsInputLength = 3;   // shortest valid domain: a.b
+static constexpr int64_t cMaxDomainsInputLength = 500; // roughly 20 domains
+
 VerifierBot::VerifierBot()
 	: mStatus(mGuildRegistry.GetStatus())
 	, mBot(Env::getVar("BOT_TOKEN"))
@@ -102,12 +106,16 @@ static struct SMTPInput // Optional SMTP input struct for parsing the /setup smt
 
 static void addSMTPCommandOptions(dpp::command_option& sub, bool isRequired)
 {
-	sub.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cHost), "SMTP host", isRequired))
-		.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cUsername), "Login / from address", isRequired))
-		.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cPassword), "Password", isRequired))
-		.add_option(dpp::command_option(dpp::co_integer, std::string(CommandNames::SMTPOption::cPort), "SMTP port (default 587)", false)
-					.set_min_value(1).set_max_value(65535))
-		.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cDisplayName), "Sender name (optional)", false));
+	sub.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cHost), "SMTP host", isRequired)
+				   .set_min_length(3).set_max_length(static_cast<int64_t>(Verify::scMaxDomainLength)))
+		.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cUsername), "Login / from address", isRequired)
+					.set_min_length(3).set_max_length(static_cast<int64_t>(Verify::scMaxEmailLength)))
+		.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cPassword), "Password", isRequired)
+					.set_min_length(1).set_max_length(Mailer::Limits::cMaxPasswordLength))
+		.add_option(dpp::command_option(dpp::co_integer, std::string(CommandNames::SMTPOption::cPort), std::format("SMTP port (default {})", Mailer::Defaults::cPort), false)
+					.set_min_value(Mailer::Limits::cMinPort).set_max_value(Mailer::Limits::cMaxPort))
+		.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cDisplayName), "Sender name (optional)", false)
+					.set_min_length(1).set_max_length(Mailer::Limits::cMaxDisplayNameLength));
 }
 
 static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub, bool useDefaults) // Parse the smtp command options from above into SMTPInput struct
@@ -154,7 +162,9 @@ dpp::slashcommand VerifierBot::BuildSetupCommand() const
 	{
 		return sub
 			.add_option(dpp::command_option(dpp::co_role, std::string(CommandNames::Setup::Option::cRole), "Role given after verifying", true))
-			.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Setup::Option::cDomains), "Allowed domains, comma separated (e.g. school.edu,uni.edu)", true));
+			.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Setup::Option::cDomains), "Allowed domains, comma separated (e.g. school.edu,uni.edu)", true)
+						.set_min_length(cMinDomainsInputLength)
+						.set_max_length(cMaxDomainsInputLength));
 	};
 
 	// /setup console
@@ -177,7 +187,9 @@ dpp::slashcommand VerifierBot::BuildConfigCommand() const
 	config.add_option(dpp::command_option(dpp::co_sub_command, std::string(CommandNames::Config::cRole), "Change the verified role")
 					  .add_option(dpp::command_option(dpp::co_role, std::string(CommandNames::Config::Option::cRole), "New verified role", true)));
 	config.add_option(dpp::command_option(dpp::co_sub_command, std::string(CommandNames::Config::cDomains), "Change the allowed email domains")
-					  .add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Config::Option::cDomains), "Comma separated", true)));
+					  .add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Config::Option::cDomains), "Comma separated", true)
+								  .set_min_length(cMinDomainsInputLength)
+								  .set_max_length(cMaxDomainsInputLength)));
 	config.add_option(dpp::command_option(dpp::co_sub_command, std::string(CommandNames::Config::cShow), "Show the current settings"));
 
 	dpp::command_option mailerSub(dpp::co_sub_command, std::string(CommandNames::Config::cEmail), "Set the email sender");
@@ -195,7 +207,10 @@ dpp::slashcommand VerifierBot::BuildConfigCommand() const
 dpp::slashcommand VerifierBot::BuildVerifyCommand() const
 {
 	dpp::slashcommand verify(std::string(CommandNames::cVerify), "Enter your email", mBot.me.id);
-	verify.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Verify::cEmail), "Your email address", true));
+	verify.add_option(
+		dpp::command_option(dpp::co_string, std::string(CommandNames::Verify::cEmail), "Your email address", true)
+		.set_min_length(5)                                                // shortest valid: a@b.c
+		.set_max_length(static_cast<int64_t>(Verify::scMaxEmailLength)));
 	return verify;
 }
 
@@ -465,41 +480,6 @@ void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, const Guil
 		event.reply(dpp::message(successMsg).set_flags(dpp::m_ephemeral));
 }
 
-//std::string VerifierBot::DescribeConfigFailure(GuildRegistry::ConfigResult result)
-//{
-//	switch (result)
-//	{
-//	case GuildRegistry::ConfigResult::FileReadFailure:
-//		return "Couldn't read the settings file. Check the bot logs.";
-//	case GuildRegistry::ConfigResult::FileWriteFailure:
-//		return "Couldn't save the settings file. Check the bot logs.";
-//	case GuildRegistry::ConfigResult::JsonException:
-//		return "The settings data was invalid. Check the bot logs.";
-//	case GuildRegistry::ConfigResult::GuildNotFound:
-//		return "This server isn't set up yet. Run /setup first.";
-//	case GuildRegistry::ConfigResult::GuildAlreadyExists:
-//		return "This server is already set up. Run /config to edit guild settings instead.";
-//	default:
-//		return "Unknown error. Check the bot logs.";
-//	}
-//}
-//
-//bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result, const std::string& failMsg)
-//{
-//	if (result == GuildRegistry::ConfigResult::Pass) return true;
-//
-//	std::string reason = DescribeConfigFailure(result);
-//	std::string msg = failMsg.empty() ? reason : failMsg + " " + reason;
-//	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
-//	return false;
-//}
-//
-//void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result, const std::string& successMsg, const std::string& failMsg)
-//{
-//	if (ReplyIfConfigFailed(event, result, failMsg))
-//		event.reply(dpp::message(successMsg).set_flags(dpp::m_ephemeral));
-//}
-
 void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
 {
 	auto userId    = event.command.usr.id;
@@ -650,12 +630,13 @@ bool VerifierBot::RequireAdminReply(const dpp::slashcommand_t& event)
 	return false;
 }
 
-Mailer::Email VerifierBot::ConstructEmail(std::string to, std::string code)
+Mailer::Email VerifierBot::ConstructEmail(std::string to, std::string_view code)
 {
 	Mailer::Email email;
-	email.to      = to;
+	email.to      = std::move(to);
 	email.subject = "Discord Verification Code";
-	email.body    = std::format("Your code expires in {} minutes.", Verify::scVerificationLifetime.count());
+	email.body = std::format("Your verification code is: {}\n\nIt expires in {} minutes.",
+							 code, Verify::scVerificationLifetime.count());
 	return email;
 }
 

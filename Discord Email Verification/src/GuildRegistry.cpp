@@ -6,11 +6,13 @@
 #include <string>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
-#include "ConfigKeys.h"
 
+#include "ConfigKeys.h"
 #include "EnvLoader.h"
 
-static inline void HandleExceptions(); // JSON Exception catching
+static inline void handleExceptions(); // JSON Exception catching
+static inline std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string failMsg = ""); // std::unexpected failure return helper
+static inline std::expected<void, std::string> validateGuild(json& guild); // Guild Validation helper. Return void on success and error message on failure
 
 GuildRegistry::GuildRegistry()
 	: mLoadStatus(false)
@@ -38,7 +40,7 @@ GuildRegistry::GuildRegistry()
     }
     catch (...)
     {
-        HandleExceptions();
+        handleExceptions();
     }
 }
 
@@ -65,32 +67,16 @@ std::unordered_map<dpp::snowflake, GuildRegistry::ConfigPtr> GuildRegistry::GetA
     return mGuildIdToConfigMap;
 }
 
-GuildRegistry::ConfigResult GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
+std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp::snowflake id)
 {
     std::lock_guard<std::mutex> jsonLock(mJsonMutex);
-    if (DoesGuildExist(id)) return ConfigResult::GuildAlreadyExists;
-
-    return EditConfig(id, create);
-}
-
-GuildRegistry::ConfigResult GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
-{
-    std::lock_guard<std::mutex> jsonLock(mJsonMutex);
-	if (!DoesGuildExist(id)) return ConfigResult::GuildNotFound;
-
-	return EditConfig(id, edit);
-}
-
-GuildRegistry::ConfigResult GuildRegistry::DeleteConfig(dpp::snowflake id)
-{
-    std::lock_guard<std::mutex> jsonLock(mJsonMutex);
-    if (!DoesGuildExist(id)) return ConfigResult::GuildNotFound;
+    if (!DoesGuildExist(id)) return fail(ConfigErrorCode::GuildNotFound);
 
     std::ifstream file(Env::getVar("CONFIG_FILE"));
     if (!file.is_open())
     {
         std::cerr << "Could not open the file!" << std::endl;
-        return ConfigResult::FileReadFailure;
+        return fail(ConfigErrorCode::FileReadFailure);
     }
     try
     {
@@ -98,18 +84,34 @@ GuildRegistry::ConfigResult GuildRegistry::DeleteConfig(dpp::snowflake id)
         file.close();
 
         configJson.at(ConfigKeys::cGuilds).erase(std::to_string(static_cast<uint64_t>(id))); // Remove guild from json
-        if (!WriteToConfigFile(configJson)) return ConfigResult::FileWriteFailure; // Write to disk
+        if (!WriteToConfigFile(configJson)) return fail(ConfigErrorCode::FileWriteFailure); // Write to disk
 
         std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
-		mGuildIdToConfigMap.erase(id); // Remove guild from map
+        mGuildIdToConfigMap.erase(id); // Remove guild from map
 
-        return ConfigResult::Pass;
+        return {};
     }
     catch (...)
     {
-        HandleExceptions();
-        return ConfigResult::JsonException;
+        handleExceptions();
+        return fail(ConfigErrorCode::JsonException);
     }
+}
+
+GuildRegistry::ConfigExpected GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
+{
+    std::lock_guard<std::mutex> jsonLock(mJsonMutex);
+    if (DoesGuildExist(id)) return fail(ConfigErrorCode::GuildAlreadyExists);
+
+    return EditConfig(id, create);
+}
+
+GuildRegistry::ConfigExpected GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
+{
+    std::lock_guard<std::mutex> jsonLock(mJsonMutex);
+	if (!DoesGuildExist(id)) return fail(ConfigErrorCode::GuildNotFound);
+
+	return EditConfig(id, edit);
 }
 
 // --------------------------- Generic Helpers ---------------------------
@@ -135,13 +137,14 @@ bool GuildRegistry::DoesGuildExist(dpp::snowflake id) const
 * After editing the json it writes to file and writes to the map with a new ConfigPtr
 * All json and file failures are caught and returned to the results enum
 */
-GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
+GuildRegistry::ConfigExpected GuildRegistry::EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
+    // TODO: all fail() calls need to have error message added if applicable
     std::ifstream file(Env::getVar("CONFIG_FILE"));
     if (!file.is_open())
     {
         std::cerr << "Could not open the file!" << std::endl;
-        return ConfigResult::FileReadFailure;
+        return fail(ConfigErrorCode::FileReadFailure);
     }
     try
     {
@@ -151,18 +154,20 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
 
         edit(guild); // Call the provided edit function to modify the guild's JSON configuration
 
+        std::expected<void, std::string> guildResults = validateGuild(guild); // Validate guild and clean
+        if (!guildResults) return fail(ConfigErrorCode::GuildInvalidInput, std::move(guildResults.error()));
+
         ConfigPtr configPtr = ConfigPtrFromJson(guild); // Construct config object with new json values
-        if (!WriteToConfigFile(configJson)) return ConfigResult::FileWriteFailure; // Write to disk
+        if (!WriteToConfigFile(configJson)) return fail(ConfigErrorCode::FileWriteFailure); // Write to disk
 
         std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
-		mGuildIdToConfigMap[id] = std::move(configPtr); // Note: this acts as an insert if the guild doesn't exist before calling this function
-
-        return ConfigResult::Pass;
+		mGuildIdToConfigMap[id] = configPtr; // Note: this acts as an insert if the guild doesn't exist before calling this function
+        return configPtr;
     }
     catch (...)
     {
-        HandleExceptions();
-        return ConfigResult::JsonException;
+        handleExceptions();
+        return fail(ConfigErrorCode::JsonException);
     }
 }
 
@@ -186,7 +191,6 @@ std::unique_ptr<const Mailer::IMailer> GuildRegistry::AllocateMailer(const json&
         case Mailer::Type::Console:
         {
             return std::make_unique<Mailer::Console>();
-            break;
         }
         case Mailer::Type::SMTP:
         {
@@ -198,7 +202,6 @@ std::unique_ptr<const Mailer::IMailer> GuildRegistry::AllocateMailer(const json&
                 guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cPassword).get<std::string>(),
                 guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cDisplayName).get<std::string>()
             );
-            break;
         }
     }
     throw std::invalid_argument("AllocateMailer: unknown mailer type " + std::to_string(static_cast<int>(type)));
@@ -229,9 +232,9 @@ bool GuildRegistry::WriteToConfigFile(json& configJson) const
     return success;
 }
 
-// ------------------- DEBUG -------------------
+// ------------------- Exception and Validation Helpers -------------------
 
-static inline void HandleExceptions() // Json exception catcher
+inline void handleExceptions() // Json exception catcher
 {
 	try { throw; }
     catch (const json::parse_error& e) // Triggered by invalid JSON syntax (e.g., missing quotes or trailing commas)
@@ -260,3 +263,25 @@ static inline void HandleExceptions() // Json exception catcher
         std::cerr << "Unknown exception\n";
     }
 }
+
+inline std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string failMsg)
+{
+    return std::unexpected(GuildRegistry::ConfigError{ code, std::move(failMsg) });
+}
+
+inline std::expected<void, std::string> validateGuild(json& guild)
+{
+    auto& rawDomains = guild.at(ConfigKeys::cAllowedDomains);
+
+    auto allowedDomains = Verify::NormalizeAndValidateDomainList(rawDomains.get<std::vector<std::string>>());
+    if (!allowedDomains)
+    {
+        return std::unexpected(allowedDomains.error());
+    }
+
+    // More tests here
+
+    rawDomains = std::move(*allowedDomains); // Store the normalized version
+    return {};
+}
+

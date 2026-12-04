@@ -51,13 +51,22 @@ void VerifierBot::OnGuildDelete(const dpp::guild_delete_t& event)
 	const std::string id = event.guild_id.str();
 	auto result = mGuildRegistry.DeleteConfig(event.guild_id);
 
-	if (result == GuildRegistry::ConfigResult::Pass)
+	if (result) // Successful deletion
+	{
 		mBot.log(dpp::ll_info, "Removed from guild " + id + ", config deleted.");
-	else if (result == GuildRegistry::ConfigResult::GuildNotFound)
+		return;
+	}
+	
+	// Deletion Error Handling
+	const auto& error = result.error();
+	if (error.code == GuildRegistry::ConfigErrorCode::GuildNotFound)
+	{
 		mBot.log(dpp::ll_info, "Removed from guild " + id + " (was never set up).");
-	else
-		mBot.log(dpp::ll_error, "Removed from guild " + id + ", but deleting its config failed: "
-				 + DescribeConfigFailure(result));
+		return;
+	}
+	std::string errorMsg = DescribeConfigErrorCode(error.code);
+	if (!error.detail.empty()) errorMsg += " (" + error.detail + ")"; // Append detailed error message that came with failure
+	mBot.log(dpp::ll_error, "Removed from guild " + id + ", but deleting its config failed: " + errorMsg);
 }
 
 void VerifierBot::OnReady(const dpp::ready_t& event)
@@ -101,7 +110,7 @@ static void addSMTPCommandOptions(dpp::command_option& sub, bool isRequired)
 		.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::SMTPOption::cDisplayName), "Sender name (optional)", false));
 }
 
-static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub) // Parse the smtp command options from above into SMTPInput struct
+static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub, bool useDefaults) // Parse the smtp command options from above into SMTPInput struct
 {
 	SMTPInput input;
 	for (const auto& opt : sub.options) // Iterate over possible sub options
@@ -112,9 +121,12 @@ static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub) // P
 		else if (opt.name == CommandNames::SMTPOption::cPassword)    input.password	   = std::get<std::string>(opt.value);
 		else if (opt.name == CommandNames::SMTPOption::cDisplayName) input.displayName = std::get<std::string>(opt.value);
 	}
-	// Set to defaults
-	if (!input.port)        input.port        = Mailer::Defaults::cPort;
-	if (!input.displayName) input.displayName = Mailer::Defaults::cDisplayName;;
+	// Optional default setting
+	if (useDefaults)
+	{
+		if (!input.port)        input.port        = Mailer::Defaults::cPort;
+		if (!input.displayName) input.displayName = Mailer::Defaults::cDisplayName;
+	}
 	return input;
 }
 
@@ -124,9 +136,9 @@ static inline SMTPInput parseSMTPInput(const dpp::command_data_option& sub) // P
 //	bool wasValid = false;
 //	std::string errorMsg;
 //};
-static inline bool validateSMTPInput(const SMTPInput& input)
-{
-}
+//static inline bool validateSMTPInput(const SMTPInput& input)
+//{
+//}
 
 // TODO: add checker which validates if the SMTPInput struct took valid inputs from the user (early stoppage)
 
@@ -261,39 +273,52 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	std::string    domains = sub.get_value<std::string>(1);
 
 	std::vector<std::string> domainList = ParseDomains(domains);
-	if (domainList.empty())
-	{
-		event.reply(dpp::message("No domains given. Example: 'school.edu, example.com'")
-					.set_flags(dpp::m_ephemeral));
-		return;
-	}
-	auto setBaseFields = [&](json& guild) // Guild fields which are set for all mailer implementations
+	auto setBaseFields = [&domainList, &roleId](json& guild) // Guild fields which are set for all mailer implementations
 	{
 		guild[ConfigKeys::cVerifiedRoleId] = std::to_string(static_cast<uint64_t>(roleId));
 		guild[ConfigKeys::cAllowedDomains] = domainList;
 	};
 
+	GuildRegistry::ConfigExpected results;
+	std::string mailerDetails;
+
 	if (sub.name == CommandNames::Setup::cConsole)
 	{
-		auto results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields](json& guild)
+		results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields](json& guild)
 		{
 			setBaseFields(guild);
 			guild[ConfigKeys::cMailer] = json::object(); // Default mailer object
 			guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "console";
 		});
-		ReplyConfigResult(event, results, "Successfully set up bot with console mode.");
 	}
 	else if (sub.name == CommandNames::Setup::cSmtp)
 	{
-		SMTPInput smtp = parseSMTPInput(sub);
-		auto results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields, &sub, &smtp](json& guild)
+		SMTPInput smtp = parseSMTPInput(sub, true);
+		results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields, &smtp](json& guild)
 		{
 			setBaseFields(guild);
 			guild[ConfigKeys::cMailer] = json::object(); // Default mailer object
 			setGuildJsonSMTPMembers(guild, smtp);
-		});;
-		ReplyConfigResult(event, results, "Successfully set up bot with SMTP mode.");
+		});
+
+		mailerDetails = "\nHost: `" + *smtp.host + ":" + std::to_string(*smtp.port) + "`"
+			+ "\nSending as: " + *smtp.displayName + " <" + *smtp.username + ">";
 	}
+	else
+	{
+		event.reply(dpp::message("Unknown subcommand.").set_flags(dpp::m_ephemeral));
+		return;
+	}
+
+	if (ReplyIfConfigFailed(event, results)) return;
+
+	const auto& guildPtr = *results; // Most recently updated configPtr
+	std::string msg = "**Set up with " + Mailer::TypeToString(guildPtr->mailerType) + " mode.**\n"
+		+ "Verified role: <@&" + guildPtr->verifiedRoleId.str() + ">\n"
+		+ "Allowed domains: " + joinStrings(guildPtr->domains)
+		+ mailerDetails;
+
+	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 }
 
 void VerifierBot::HandleConfig(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
@@ -303,7 +328,7 @@ void VerifierBot::HandleConfig(const dpp::slashcommand_t& event, const GuildRegi
 	dpp::command_interaction cmd = event.command.get_command_interaction();
 	auto& sub = cmd.options[0];   // the sub command they picked
 
-	if (sub.name == CommandNames::Config::cRole)    { HandleConfigRole   (event, sub);        return;  }
+	if (sub.name == CommandNames::Config::cRole)    { HandleConfigRole   (event, sub);        return; }
 	if (sub.name == CommandNames::Config::cDomains) { HandleConfigDomains(event, sub);        return; }
 	if (sub.name == CommandNames::Config::cEmail)   { HandleConfigEmail  (event, sub, guild); return; }
 	if (sub.name == CommandNames::Config::cShow)    { HandleConfigShow   (event, guild);      return; }
@@ -320,19 +345,12 @@ void VerifierBot::HandleConfigRole(const dpp::slashcommand_t& event, dpp::comman
 
 void VerifierBot::HandleConfigDomains(const dpp::slashcommand_t& event, dpp::command_data_option& sub)
 {
-	// Split "a.com, b.com" into a trimmed list, skipping empty entries
-	std::vector<std::string> domainList = ParseDomains(sub.get_value<std::string>(0));
-	if (domainList.empty())
-	{
-		event.reply(dpp::message("No domains given. Example: /config domains school.edu, example.com")
-					.set_flags(dpp::m_ephemeral));
-		return;
-	}
+	std::vector<std::string> domainList = ParseDomains(sub.get_value<std::string>(0)); // Split "a.com, b.com" into a trimmed list, skipping empty entries
 	auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&domainList](json& guild) {guild.at(ConfigKeys::cAllowedDomains) = domainList; });
-	// TODO: don't pull from the non normalized domain list
-	ReplyConfigResult(event, results, "Allowed domains set to: " + joinStrings(domainList));
+	if (ReplyIfConfigFailed(event, results)) return;
+	event.reply(dpp::message("Allowed domains set to: " + joinStrings(results.value()->domains))
+				 .set_flags(dpp::m_ephemeral));
 }
-
 
 void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::command_data_option& sub, const GuildRegistry::ConfigPtr& guildPtr)
 {
@@ -347,16 +365,14 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 	}
 	else if (type == CommandNames::Config::Email::cSMTP)
 	{
-		SMTPInput smtp = parseSMTPInput(sub);
+		const bool switchingToSMTP = guildPtr->mailerType != Mailer::Type::SMTP; // Check if user is switching from one mailer type to smtp
+		SMTPInput smtp = parseSMTPInput(sub, switchingToSMTP);
 
-		if (guildPtr->mailerType != Mailer::Type::SMTP) // Make certain fields required if switching mailer types using config
+		if (switchingToSMTP && (!smtp.host || !smtp.username || !smtp.password)) // Make certain fields required if switching mailer types using config
 		{
-			if (!smtp.host || !smtp.username || !smtp.password)
-			{
-				event.reply(dpp::message("Missing required SMTP fields. Host, username, and password are required when switching from Console to SMTP email mode.")
-							.set_flags(dpp::m_ephemeral));
-				return;
-			}
+			event.reply(dpp::message("Missing required SMTP fields. Host, username, and password are required when switching to SMTP from another emailing mode.")
+						.set_flags(dpp::m_ephemeral));
+			return;
 		}
 
 		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&smtp](json& guild)
@@ -385,40 +401,81 @@ void VerifierBot::HandleConfigShow(const dpp::slashcommand_t& event, const Guild
 	event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
 }
 
-std::string VerifierBot::DescribeConfigFailure(GuildRegistry::ConfigResult result)
+std::string VerifierBot::DescribeConfigErrorCode(GuildRegistry::ConfigErrorCode result)
 {
 	switch (result)
 	{
-	case GuildRegistry::ConfigResult::FileReadFailure:
+	case GuildRegistry::ConfigErrorCode::FileReadFailure:
 		return "Couldn't read the settings file. Check the bot logs.";
-	case GuildRegistry::ConfigResult::FileWriteFailure:
+	case GuildRegistry::ConfigErrorCode::FileWriteFailure:
 		return "Couldn't save the settings file. Check the bot logs.";
-	case GuildRegistry::ConfigResult::JsonException:
+	case GuildRegistry::ConfigErrorCode::JsonException:
 		return "The settings data was invalid. Check the bot logs.";
-	case GuildRegistry::ConfigResult::GuildNotFound:
+	case GuildRegistry::ConfigErrorCode::GuildInvalidInput:
+		return "The guild config data you inputted was invalid.";
+	case GuildRegistry::ConfigErrorCode::GuildNotFound:
 		return "This server isn't set up yet. Run /setup first.";
-	case GuildRegistry::ConfigResult::GuildAlreadyExists:
+	case GuildRegistry::ConfigErrorCode::GuildAlreadyExists:
 		return "This server is already set up. Run /config to edit guild settings instead.";
 	default:
 		return "Unknown error. Check the bot logs.";
 	}
 }
 
-bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result, const std::string& failMsg)
+bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, const GuildRegistry::ConfigExpected& result, const std::string& failMsg)
 {
-	if (result == GuildRegistry::ConfigResult::Pass) return true;
+	if (result) return false;
 
-	std::string reason = DescribeConfigFailure(result);
-	std::string msg = failMsg.empty() ? reason : failMsg + " " + reason;
+	std::string msg;
+	const auto& err = result.error();
+	std::string errorCode = DescribeConfigErrorCode(err.code);
+	msg = err.detail.empty() ? errorCode : errorCode + " (" + err.detail + ")";
+	msg = failMsg.empty() ? msg : failMsg + " " + msg;
+
 	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
-	return false;
+	return true;
 }
 
-void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result, const std::string& successMsg, const std::string& failMsg)
+void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, const GuildRegistry::ConfigExpected& result, const std::string& successMsg, const std::string& failMsg)
 {
-	if (ReplyIfConfigFailed(event, result, failMsg))
+	if (!ReplyIfConfigFailed(event, result, failMsg))
 		event.reply(dpp::message(successMsg).set_flags(dpp::m_ephemeral));
 }
+
+//std::string VerifierBot::DescribeConfigFailure(GuildRegistry::ConfigResult result)
+//{
+//	switch (result)
+//	{
+//	case GuildRegistry::ConfigResult::FileReadFailure:
+//		return "Couldn't read the settings file. Check the bot logs.";
+//	case GuildRegistry::ConfigResult::FileWriteFailure:
+//		return "Couldn't save the settings file. Check the bot logs.";
+//	case GuildRegistry::ConfigResult::JsonException:
+//		return "The settings data was invalid. Check the bot logs.";
+//	case GuildRegistry::ConfigResult::GuildNotFound:
+//		return "This server isn't set up yet. Run /setup first.";
+//	case GuildRegistry::ConfigResult::GuildAlreadyExists:
+//		return "This server is already set up. Run /config to edit guild settings instead.";
+//	default:
+//		return "Unknown error. Check the bot logs.";
+//	}
+//}
+//
+//bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result, const std::string& failMsg)
+//{
+//	if (result == GuildRegistry::ConfigResult::Pass) return true;
+//
+//	std::string reason = DescribeConfigFailure(result);
+//	std::string msg = failMsg.empty() ? reason : failMsg + " " + reason;
+//	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
+//	return false;
+//}
+//
+//void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result, const std::string& successMsg, const std::string& failMsg)
+//{
+//	if (ReplyIfConfigFailed(event, result, failMsg))
+//		event.reply(dpp::message(successMsg).set_flags(dpp::m_ephemeral));
+//}
 
 void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
 {

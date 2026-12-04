@@ -3,9 +3,9 @@
 #include <print>
 #include <random>
 
-static inline std::unexpected<Verify::SubmissionErrorCode> fail(Verify::SubmissionErrorCode code)
+static inline std::unexpected<Verify::SubmissionError> fail(Verify::SubmissionErrorCode code)
 {
-	return std::unexpected(code);
+	return std::unexpected<Verify::SubmissionError>({ code });
 }
 
 Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email)
@@ -13,7 +13,7 @@ Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& vali
 	// Validate email first
 	email = TrimString(std::move(email));
 	auto emailResults = VerifyEmail(validDomains, email);
-	if (!emailResults) return fail(emailResults.error()); // Return error value from email verification
+	if (!emailResults) return std::unexpected(emailResults.error()); // Return error value from email verification
 
 	// Lock and remove expired submissions
 	std::lock_guard<std::mutex> lock(mMutex);
@@ -133,7 +133,7 @@ bool Verify::RemoveUserFromQueue(tUserId userId)
 	return false;
 }
 
-std::expected<void, Verify::SubmissionErrorCode> Verify::VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const
+std::expected<void, Verify::SubmissionError> Verify::VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const
 {
 	if (email.empty() || email.size() > scMaxEmailLength)
 		return fail(SubmissionErrorCode::NameError);

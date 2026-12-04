@@ -20,11 +20,21 @@ public:
 	{
 		CooldownFailure, DomainError, NameError
 	};
+	struct SubmissionError
+	{
+		SubmissionErrorCode code;
+	};
+	using SubmissionResult = std::expected<std::string, SubmissionError>; // Expected value of code returned by SubmitUser method
+	
 	enum class ConfirmationErrorCode // Result types for ConfirmUser
 	{
 		Pass, UserNotFound, WrongCode, TooManyAttempts,
 	};
-	using SubmissionResult = std::expected<std::string, SubmissionErrorCode>; // Expected value of code returned by SubmitUser method
+	struct ConfirmationError
+	{
+		ConfirmationErrorCode code;
+	};
+	using ConfirmationResult = std::expected<void, ConfirmationError>;
 private:
 	using tUserId = uint64_t; // Integer type wrapper for user IDs
 	struct UserData
@@ -77,7 +87,7 @@ private:
 	bool RemoveUserLocked(tUserId userId); // Remove user return true if user is removed [requires mutex lock before]
 	bool RemoveUserFromQueue(tUserId userId); // Move item in queue to the back of the queue
 
-	std::expected<void, SubmissionErrorCode> VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const;
+	std::expected<void, SubmissionError> VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const;
 	static bool IsValidUsername(const std::string& username); // Checks if the username is valid based on safety ruleset
 	static bool IsAllowedDomain(const std::vector<std::string>& validDomains, std::string_view domain); // Checks if the inputted domain is on the list of validDomains
 

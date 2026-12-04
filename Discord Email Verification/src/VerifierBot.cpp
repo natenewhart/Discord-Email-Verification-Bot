@@ -550,10 +550,10 @@ bool VerifierBot::IsVerified(const dpp::guild_member& member, const GuildRegistr
 	return std::find(roles.begin(), roles.end(), guild->verifiedRoleId) != roles.end();
 }
 
-void VerifierBot::ReplyVerifierSubmitFail(const dpp::slashcommand_t& event, Verify::SubmissionErrorCode result, const std::vector<std::string>& allowedDomains)
+void VerifierBot::ReplyVerifierSubmitFail(const dpp::slashcommand_t& event, const Verify::SubmissionError& result, const std::vector<std::string>& allowedDomains)
 {
 	std::string msg;
-	switch (result)
+	switch (result.code)
 	{
 	case Verify::SubmissionErrorCode::DomainError:
 		msg = "Only emails from " + joinStrings(allowedDomains) + " can verify here.";

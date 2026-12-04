@@ -46,7 +46,7 @@ private:
 	dpp::slashcommand BuildVerifyCommand() const;
 	void HandleVerify(const dpp::slashcommand_t& event,  const GuildRegistry::ConfigPtr& guild);
 	bool IsVerified  (const dpp::guild_member&   member, const GuildRegistry::ConfigPtr& guild) const;
-	static void ReplyVerifierSubmitFail(const dpp::slashcommand_t& event, Verify::SubmissionErrorCode result, const std::vector<std::string>& allowedDomains);
+	static void ReplyVerifierSubmitFail(const dpp::slashcommand_t& event, const Verify::SubmissionError& result, const std::vector<std::string>& allowedDomains);
 
 	// ---------------- /confirm ----------------
 	dpp::slashcommand BuildConfirmCommand() const;

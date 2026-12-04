@@ -7,7 +7,7 @@
 #include "CommandNames.h"
 
 // Helper forward declarations
-// TODO: remove this
+// TODO: place this in string helper place
 static inline std::string joinStrings(const std::vector<std::string>& strings);
 
 // Discord input limits for the domains list option

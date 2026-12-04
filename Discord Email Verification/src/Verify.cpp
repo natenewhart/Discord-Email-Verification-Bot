@@ -3,6 +3,7 @@
 #include <print>
 #include <random>
 
+//  --------------- std::unexpected return helper functions ---------------
 static inline std::unexpected<Verify::SubmissionError> failSubmit(Verify::SubmissionErrorCode code)
 {
 	return std::unexpected<Verify::SubmissionError>({ code });
@@ -13,6 +14,7 @@ static inline std::unexpected<Verify::ConfirmationError> failConfirm(Verify::Con
 	return std::unexpected<Verify::ConfirmationError>({ code });
 }
 
+// ------------------------------ Main Public Functions ------------------------------
 Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email)
 {
 	// Validate email first
@@ -74,7 +76,7 @@ bool Verify::IsSubmittedLocked(tUserId userId)
 	return mUserIdToVerificationData.find(userId) != mUserIdToVerificationData.end();
 }
 
-// Private Helpers
+// ------------------------------ Private Helpers ------------------------------
 
 std::string Verify::GenerateRandomCode()
 {

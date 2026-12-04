@@ -52,19 +52,19 @@ Each server has its own settings (verified role, allowed domains and mailer), st
   - Both classes can be used for email verification and sending in any other project or library.
 	
 ## Code layout
-**[Browse the source code](src/)**
+**[Browse the source code](Discord%20Email%20Verification/src/)**
 
 | File | Purpose |
 | --- | --- |
-| [`main.cpp`](src/main.cpp) | Entry point |
-| [`VerifierBot.h`](src/VerifierBot.h) | Builds the slash commands and handles them |
-| [`GuildRegistry.h`](src/GuildRegistry.h) | Loads, validates, edits and saves the per-server config (JSON) |
-| [`Verify.h`](src/Verify.h) | Standalone email verification class. Handles timeouts, verification attempts, code creation (independent from email sending system) |
-| [`Mailer.h`](src/Mailer.h) | `IMailer` interface with `SMTP` and `Console` implementations. Handles all email sending and can be expanded to utilize different email sending formats. |
-| [`CommandNames.h`](src/CommandNames.h) | Slash command and option names as constants |
-| [`ConfigKeys.h`](src/ConfigKeys.h) | JSON key names as constants |
-| [`StringUtils.h`](src/StringUtils.h) | Shared string helpers |
-| [`EnvLoader.h`](src/EnvLoader.h) | Small `.env` loader library (`BOT_TOKEN`, `CONFIG_FILE`) |
+| [`main.cpp`](Discord%20Email%20Verification/src/main.cpp) | Entry point |
+| [`VerifierBot.h`](Discord%20Email%20Verification/src/VerifierBot.h) | Builds the slash commands and handles them |
+| [`GuildRegistry.h`](Discord%20Email%20Verification/src/GuildRegistry.h) | Loads, validates, edits and saves the per-server config (JSON) |
+| [`Verify.h`](Discord%20Email%20Verification/src/Verify.h) | Standalone email verification class. Handles timeouts, verification attempts, code creation (independent from email sending system) |
+| [`Mailer.h`](Discord%20Email%20Verification/src/Mailer.h) | `IMailer` interface with `SMTP` and `Console` implementations. Handles all email sending and can be expanded to utilize different email sending formats. |
+| [`CommandNames.h`](Discord%20Email%20Verification/src/CommandNames.h) | Slash command and option names as constants |
+| [`ConfigKeys.h`](Discord%20Email%20Verification/src/ConfigKeys.h) | JSON key names as constants |
+| [`StringUtils.h`](Discord%20Email%20Verification/src/StringUtils.h) | Shared string helpers |
+| [`EnvLoader.h`](Discord%20Email%20Verification/src/EnvLoader.h) | Small `.env` loader library (`BOT_TOKEN`, `CONFIG_FILE`) |
 
 ## Dependencies
 

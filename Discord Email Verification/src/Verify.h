@@ -3,6 +3,11 @@
 // Email verification object; stores user ids, timestamps, and verification requests
 // Submit user id and then confirm them with the inputted code
 
+/*
+* // SECURITY TODO:
+* 1. timeouts for multiple users trying to verify at the same time. Prevents server attacks from tons of users trying to apply at the same time
+*/
+
 #pragma once
 #include <string>
 #include <unordered_map>
@@ -54,11 +59,9 @@ private:
 public:
 	Verify() = default;
 
-	// TODO: clarify this once fineshed
 	SubmissionResult SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email); // Store user data and create std::expected verification code; on failure return Result struct with relevant failure information.
 	ConfirmationResult ConfirmUser(tUserId userId, const std::string& code); // Check if the provided code is correct and return true if passed
 	
-	// Getters
 	std::string GetVerificationCode(tUserId userId); // Get the verification code tied to userId
 
 	/* Domain Safety Checking
@@ -74,7 +77,6 @@ public:
 	static std::expected<std::vector<std::string>, std::string> NormalizeAndValidateDomainList(const std::vector<std::string>& rawDomains);
 	static std::optional<std::string> NormalizeAndValidateDomain(std::string domain);
 	static bool IsValidEmailFormat(std::string_view email); // one '@', valid username, valid domain format; no allowed-list check
-	static std::string TrimString(std::string str);
 
 	// Clean Up
 	bool RemoveUser(tUserId userId); // Remove user return true if user is removed
@@ -97,17 +99,7 @@ private:
 	static std::string NormalizeDomain(std::string domain);      // Remove white space and force lowercase
 	static bool        IsValidDomain  (std::string_view domain); // Rule set for domain checking, verifies case, character type, and length
 
-
-    // String parsing helper functions
-	static std::string ToUpper(std::string str);
-	static std::string ToLower(std::string str); // TODO: make these void and edit the string not copy
-	// TODO: one string parser header library used for both env loader and for verify
-
 private:
-	std::unordered_map<tUserId, UserData> mUserIdToVerificationData; // Maps user IDs to their verification data
-	std::deque<QueueEntry> mTimeQueue; // Queue to track the order of user submissions for verification
-	std::mutex mMutex;
-
     // ------------------- Constant Verifier Members -------------------
 	static constexpr size_t scMaxEmailUsernameLength = 64;
 	static constexpr size_t scMaxDomainLabelLength   = 63;  // Maximum length of labels between each "." in domain (e.g. @domain.edu.com)
@@ -119,4 +111,11 @@ public:
 	static constexpr size_t scMaxConfirmationAttempts = 5;
 	static constexpr std::chrono::minutes scVerificationLifetime = std::chrono::minutes(3); // Lifetime of verification code
 	static constexpr std::chrono::seconds scSubmissionCooldown   = std::chrono::seconds(20);
+
+	// ------------------- Member Variables -------------------
+private:
+	std::unordered_map<tUserId, UserData> mUserIdToVerificationData; // Maps user IDs to their verification data
+	std::deque<QueueEntry> mTimeQueue; // Queue to track the order of user submissions for verification
+	std::mutex mMutex;
+
 };

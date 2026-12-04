@@ -5,10 +5,7 @@
 #include <sstream>
 #include "ConfigKeys.h"
 #include "CommandNames.h"
-
-// Helper forward declarations
-// TODO: place this in string helper place
-static inline std::string joinStrings(const std::vector<std::string>& strings);
+#include "StringUtils.h"
 
 // Discord input limits for the domains list option
 static constexpr int64_t cMinDomainsInputLength = 3;   // shortest valid domain: a.b
@@ -322,7 +319,7 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	const auto& guildPtr = *results; // Most recently updated configPtr
 	std::string msg = "**Set up with " + Mailer::TypeToString(guildPtr->mailerType) + " mode.**\n"
 		+ "Verified role: <@&" + guildPtr->verifiedRoleId.str() + ">\n"
-		+ "Allowed domains: " + joinStrings(guildPtr->domains)
+		+ "Allowed domains: " + StringUtils::joinStrings(guildPtr->domains)
 		+ mailerDetails;
 
 	if (replacingExisting) // If doing an overwrite setup warns the user
@@ -360,7 +357,7 @@ void VerifierBot::HandleConfigDomains(const dpp::slashcommand_t& event, dpp::com
 	std::vector<std::string> domainList = ParseDomains(sub.get_value<std::string>(0)); // Split "a.com, b.com" into a trimmed list, skipping empty entries
 	auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&domainList](json& guild) {guild.at(ConfigKeys::cAllowedDomains) = domainList; });
 	if (ReplyIfConfigFailed(event, results)) return;
-	event.reply(dpp::message("Allowed domains set to: " + joinStrings(results.value()->domains))
+	event.reply(dpp::message("Allowed domains set to: " + StringUtils::joinStrings(results.value()->domains))
 				 .set_flags(dpp::m_ephemeral));
 }
 
@@ -428,7 +425,7 @@ void VerifierBot::HandleConfigShow(const dpp::slashcommand_t& event, const Guild
 									 : "<@&" + std::to_string(static_cast<uint64_t>(guildPtr->verifiedRoleId)) + ">") + "\n";
 	settings += "Allowed domains: " + (guildPtr->domains.empty()
 									   ? std::string("none")
-									   : joinStrings(guildPtr->domains)) + "\n";
+									   : StringUtils::joinStrings(guildPtr->domains)) + "\n";
 	settings += "Email mode: " + Mailer::TypeToString(guildPtr->mailerType);
 
 	event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
@@ -539,7 +536,7 @@ void VerifierBot::ReplyVerifierSubmitFail(const dpp::slashcommand_t& event, cons
 	switch (result.code)
 	{
 	case Verify::SubmissionErrorCode::DomainError:
-		msg = "Only emails from " + joinStrings(allowedDomains) + " can verify here.";
+		msg = "Only emails from " + StringUtils::joinStrings(allowedDomains) + " can verify here.";
 		break;
 	case Verify::SubmissionErrorCode::NameError:
 		msg = "That doesn't look like a valid email address. Example: you@school.edu";
@@ -637,28 +634,4 @@ Mailer::Email VerifierBot::ConstructEmail(std::string to, std::string_view code)
 	email.body = std::format("Your verification code is: {}\n\nIt expires in {} minutes.",
 							 code, Verify::scVerificationLifetime.count());
 	return email;
-}
-
-inline std::string joinStrings(const std::vector<std::string>& strings)
-{
-	if (strings.empty())
-		return {};
-
-	std::string delimiter = ", ";
-
-	// Work out the final size first so the string allocates only once
-	std::size_t total = delimiter.size() * (strings.size() - 1);
-	for (const auto& s : strings)
-		total += s.size();
-
-	std::string result;
-	result.reserve(total);
-
-	result += strings[0];
-	for (std::size_t i = 1; i < strings.size(); ++i)
-	{
-		result += delimiter;
-		result += strings[i];
-	}
-	return result;
 }

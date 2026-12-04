@@ -9,6 +9,7 @@
 
 #include "ConfigKeys.h"
 #include "EnvLoader.h"
+#include "StringUtils.h"
 
 static inline std::string handleExceptions(); // JSON Exception catching
 static inline std::expected<json, GuildRegistry::ConfigError> readConfigJson(); // Helper to read from file and save to json object with exception handling
@@ -319,7 +320,7 @@ inline std::expected<void, std::string> validateGuild(json& guild, dpp::snowflak
         auto trimField = [](json& obj, std::string_view key)
         {
             auto& field = obj.at(std::string(key));
-            field = Verify::TrimString(field.get<std::string>());
+            field = StringUtils::trimString(field.get<std::string>());
             return field.get<std::string>();
         };
         const auto username    = trimField(mailer, ConfigKeys::Mailer::SMTP::cUsername);

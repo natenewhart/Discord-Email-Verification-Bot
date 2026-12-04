@@ -163,6 +163,7 @@
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\Verify.cpp" />
     <ClCompile Include="src\VerifierBot.cpp" />
+    <ClCompile Include="src\StringUtils.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\ConfigKeys.h" />
@@ -172,6 +173,7 @@
     <ClInclude Include="src\CommandNames.h" />
     <ClInclude Include="src\Verify.h" />
     <ClInclude Include="src\VerifierBot.h" />
+    <ClInclude Include="src\StringUtils.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -1,7 +1,10 @@
 #include "Verify.h"
+
 #include <format>
 #include <print>
 #include <random>
+
+#include "StringUtils.h"
 
 //  --------------- std::unexpected return helper functions ---------------
 static inline std::unexpected<Verify::SubmissionError> failSubmit(Verify::SubmissionErrorCode code)
@@ -18,7 +21,7 @@ static inline std::unexpected<Verify::ConfirmationError> failConfirm(Verify::Con
 Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email)
 {
 	// Validate email first
-	email = TrimString(std::move(email));
+	email = StringUtils::trimString(std::move(email));
 	auto emailResults = VerifyEmail(validDomains, email);
 	if (!emailResults) return std::unexpected(emailResults.error()); // Return error value from email verification
 
@@ -46,7 +49,7 @@ Verify::ConfirmationResult Verify::ConfirmUser(tUserId userId, const std::string
 	RemoveExpiredSubmissionsLocked();
 	if (!IsSubmittedLocked(userId)) return failConfirm(ConfirmationErrorCode::UserNotFound); // User is not in system so fail
 
-	std::string normCode = Verify::ToUpper(code);
+	std::string normCode = StringUtils::toUpper(code);
 	auto& data = mUserIdToVerificationData[userId];
 	if (data.verificationCode == normCode)
 	{
@@ -151,7 +154,7 @@ bool Verify::IsValidEmailFormat(std::string_view email) // Validate an email bas
 
 	if (!IsValidUsername(email.substr(0, split))) return false;
 
-	return IsValidDomain(ToLower(std::string(email.substr(split + 1))));
+	return IsValidDomain(StringUtils::toLower(std::string(email.substr(split + 1))));
 }
 
 std::expected<void, Verify::SubmissionError> Verify::VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email)
@@ -159,7 +162,7 @@ std::expected<void, Verify::SubmissionError> Verify::VerifyEmail(const std::vect
 	if (!IsValidEmailFormat(email))
 		return failSubmit(SubmissionErrorCode::NameError);
 
-	std::string domain = ToLower(std::string(email.substr(email.find('@') + 1))); // Safe: format check guarantees one '@'
+	std::string domain = StringUtils::toLower(std::string(email.substr(email.find('@') + 1))); // Safe: format check guarantees one '@'
 	if (!IsAllowedDomain(validDomains, domain)) // Verify that domain is in validDomains
 		return failSubmit(SubmissionErrorCode::DomainError);
 
@@ -222,13 +225,13 @@ std::optional<std::string> Verify::NormalizeAndValidateDomain(std::string domain
 
 std::string Verify::NormalizeDomain(std::string domain)
 {
-	domain = TrimString(std::move(domain));
+	domain = StringUtils::trimString(std::move(domain));
 
 	// Forgive common admin typos: "@ucsb.edu" and "ucsb.edu."
 	if (!domain.empty() && domain.front() == '@') domain.erase(0, 1);
 	if (!domain.empty() && domain.back() == '.') domain.pop_back();
 
-	return ToLower(domain);
+	return StringUtils::toLower(domain);
 }
 
 bool Verify::IsValidDomain(std::string_view domain)
@@ -255,28 +258,4 @@ bool Verify::IsValidDomain(std::string_view domain)
 	}
 
 	return labelCount >= 2; // Reject bare TLDs like "edu" or "com" (no dot)
-}
-
-// ---------------------- Static String Helpers ----------------------
-
-std::string Verify::ToUpper(std::string str)
-{
-	for (char& c : str)
-		c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-	return str;
-}
-
-std::string Verify::ToLower(std::string str)
-{
-	for (char& c : str)
-		c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-	return str;
-}
-
-std::string Verify::TrimString(std::string str)
-{
-	const char* ws = " \t\r\n";
-	str.erase(0, str.find_first_not_of(ws));
-	str.erase(str.find_last_not_of(ws) + 1);
-	return str;
 }

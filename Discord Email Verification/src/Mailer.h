@@ -14,6 +14,7 @@
 
 #include <string>
 #include <unordered_map>
+#include <expected>
 
 namespace Mailer
 {
@@ -39,16 +40,15 @@ namespace Mailer
 
 	enum class SendErrorCode // Email send status results
 	{
-		Pass,        // Successful send
 		UserError,   // Error from bad to address (receiving email address)
 		ServerError  // Server side error from host, from address, password, etc
 	};
-	struct SendError // Result of send function
+	struct SendError // Error object which stores error code and detail (error message) string
 	{
 		SendErrorCode  sendStatus;
 		std::string errorMessage;
 	};
-	//using CommDlg_FindReplace_SendResult = ;
+	using SendResult = std::expected<void, SendError>;
 
 	class IMailer
 	{
@@ -56,14 +56,14 @@ namespace Mailer
 		IMailer() = default;
 		virtual ~IMailer() = default;
 
-		virtual SendError Send(const Email& message) const = 0; // Send email
-	};
+		virtual SendResult Send(const Email& message) const = 0; // Send email virtual
+	}; 
 
 	// Simple console mailer which prints email to console
 	class Console : public IMailer
 	{
 	public:
-		SendError Send(const Email& message) const override;
+		SendResult Send(const Email& message) const override;
 	};
 
 	// TODO: move to new file because this uses a complete isolated library so should be isolated
@@ -73,17 +73,14 @@ namespace Mailer
 		SMTP(const std::string& host, unsigned int port, const std::string& username,
 			 const std::string& password, const std::string& displayName = "");
 
-		SendError Send(const Email& message) const override;
+		SendResult Send(const Email& message) const override;
 
-		// Getters
+		// Getter's
 		unsigned int GetPort() const;
 		std::string  GetHost() const;
 		std::string  GetUsername() const;
 		std::string  GetPassword() const;
 		std::string  GetDisplayName() const;
-
-	private:
-		SendErrorCode ParseErrorNumber(int error) const; // Return correct send status based on SMTP error number
 
 	private:
 		unsigned int mPort;

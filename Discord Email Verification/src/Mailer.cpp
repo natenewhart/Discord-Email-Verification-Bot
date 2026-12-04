@@ -2,9 +2,21 @@
 
 #include <print>
 #include <array>
+#include <optional>
 #include <smtpclient/cpp/plaintextmessage.hpp>
-#include <smtpclient/cpp/forcedsecuresmtpclient.hpp>
 #include <smtpclient/cpp/opportunisticsecuresmtpclient.hpp>
+#include <stdexcept>
+
+// Error Constants
+#include <smtpclient/smtpclienterrors.h>
+#include <smtpclient/socketerrors.h>
+#include <smtpclient/sslerrors.h>
+
+static inline std::unexpected<Mailer::SendError> sendFail(Mailer::SendErrorCode code, std::string message = "")
+{
+	return std::unexpected(Mailer::SendError{ code, std::move(message) });
+}
+static inline std::optional<Mailer::SendError> describeSmtpError(int error, const std::string& libraryMsg); // Return the error status object optionally, don't return if there is no error
 
 namespace Mailer
 {
@@ -24,7 +36,6 @@ namespace Mailer
 			if (name == type)
 				return value;
 		}
-
 		throw std::invalid_argument("Unknown mailer type: " + std::string(type));
 	}
 	std::string TypeToString(Type type)
@@ -33,14 +44,15 @@ namespace Mailer
 		{
 			if (value == type) return std::string(name);
 		}
+		throw std::invalid_argument("Unknown mailer type");
 	}
 
     // ------------------------------ Console Mailer ------------------------------
 
-	SendError Console::Send(const Email& message) const
+	SendResult Console::Send(const Email& message) const
 	{
 		std::println("\nTo: {}\nSubject: {}\n\n{}", message.to, message.subject, message.body);
-		return { SendErrorCode::Pass, "" };
+		return {};
 	}
 
 	// ------------------------------ SMTP Mailer ------------------------------
@@ -53,30 +65,43 @@ namespace Mailer
 		, mDisplayName(displayName)
 	{}
 
-	SendError SMTP::Send(const Email& message) const
+	SendResult SMTP::Send(const Email& message) const
 	{
-		using namespace jed_utils::cpp;
-		try
+		using namespace jed_utils::cpp; // SMTP Sending library
+
+		// Check for user input email address failure, the only failure that's the user's fault
+		std::optional<MessageAddress> to;
+		try { to.emplace(message.to, ""); }
+		catch (const std::invalid_argument&)
 		{
-			OpportunisticSecureSMTPClient client(mHost, mPort); // port 587: starts plain, upgrades to TLS
+			return sendFail(SendErrorCode::UserError, "Invalid recipient address: " + message.to);
+		}
+
+		try // Everything below is server/config
+		{
+			MessageAddress from(mUsername, mDisplayName);
+			OpportunisticSecureSMTPClient client(mHost, mPort);
 			client.setCredentials(Credential(mUsername, mPassword));
 
-			PlaintextMessage msg(MessageAddress(mUsername, mDisplayName),
-								 { MessageAddress(message.to, "") },
-								 message.subject,
-								 message.body);
+			PlaintextMessage msg(from, { *to }, message.subject, message.body);
 
-			int error = client.sendMail(msg);
-			auto sendStatus = ParseErrorNumber(error);
-			return { sendStatus, client.getErrorMessage(error) + " (code " + std::to_string(error) + ")" };
+			int errorValue = client.sendMail(msg);
+			if (auto errResults = describeSmtpError(errorValue, client.getErrorMessage(errorValue)))
+				return std::unexpected(*errResults);
+
+			return {}; // Success
 		}
-		catch (const std::exception& err) // bad addresses throw std::invalid_argument
+		catch (const std::invalid_argument& err) // bad host, username, password or From address
 		{
-			return { SendErrorCode::ServerError, std::string(err.what()) + " std::exception thrown" };
+			return sendFail(SendErrorCode::ServerError, std::string("Invalid SMTP config: ") + err.what() + " (username '" + mUsername + "')");
+		}
+		catch (const std::exception& err)
+		{
+			return sendFail(SendErrorCode::ServerError, err.what());
 		}
 	}
 	
-	// ----------------------------- Getters -----------------------------
+	// ----------------------------- Getter's -----------------------------
 
 	unsigned int SMTP::GetPort() const
 	{
@@ -102,16 +127,56 @@ namespace Mailer
 	{
 		return mDisplayName;
 	}
+}
 
-	// ------------------------------- Helpers -------------------------------
+// Maps an SMTP library error to a SendError. SendError detail used for server side debugging, should be only viewed by server managers. nullopt means no error.
+inline std::optional<Mailer::SendError> describeSmtpError(int error, const std::string& libraryMsg)
+{
+	using Mailer::SendErrorCode;
+	if (error == 0) return std::nullopt; // No Error Case
 
-	SendErrorCode SMTP::ParseErrorNumber(int error) const
+	SendErrorCode code = SendErrorCode::ServerError;
+	std::string hint;
+
+	switch (error)
 	{
-		switch (error)
-		{
-		case 0:   return SendErrorCode::Pass;
-		case -87: return SendErrorCode::UserError; // RCPT TO rejected: the recipient address was refused
-		default:  return SendErrorCode::ServerError;
-		}
+	case CLIENT_SENDMAIL_RCPTTO_ERROR:
+		code = SendErrorCode::UserError;
+		hint = "The recipient address was rejected.";
+		break;
+
+	case SMTPSERVER_CREDENTIALSINVALID_ERROR:
+	case SMTPSERVER_AUTHENTICATIONTOOWEAK_ERROR:
+	case SMTPSERVER_AUTHENTICATIONREQUIRED_ERROR:
+	case SMTPSERVER_AUTHENTICATION_UNSUCCESSFUL_GMAIL_ERROR:
+	case CLIENT_AUTHENTICATE_ERROR:
+		hint = "Login failed. Check the SMTP username and password (Gmail and Outlook need an app password).";
+		break;
+
+	case CLIENT_SENDMAIL_MAILFROM_ERROR:
+		hint = "The server refused to send from this account's address.";
+		break;
+
+	case SOCKET_INIT_SESSION_CONNECT_ERROR:
+	case SOCKET_INIT_SESSION_CONNECT_TIMEOUT:
+	case SOCKET_INIT_SESSION_GETHOSTBYNAME_ERROR:
+		hint = "Couldn't reach the SMTP server. Check the host and port.";
+		break;
+
+	case SOCKET_INIT_CLIENT_SEND_STARTTLS_ERROR:
+	case SOCKET_INIT_CLIENT_SEND_STARTTLS_TIMEOUT:
+		hint = "STARTTLS failed. Port 587 expects STARTTLS; check the port matches the server.";
+		break;
+
+	case SSL_CLIENT_STARTTLS_BIO_CONNECT_ERROR:
+	case SSL_CLIENT_STARTTLS_BIO_HANDSHAKE_ERROR:
+	case SSL_CLIENT_STARTTLS_GET_CERTIFICATE_ERROR:
+	case SSL_CLIENT_STARTTLS_VERIFY_RESULT_ERROR:
+		hint = "TLS handshake or certificate check failed.";
+		break;
 	}
+
+	std::string msg = libraryMsg + " (code " + std::to_string(error) + ")";
+	if (!hint.empty()) msg += " " + hint;
+	return Mailer::SendError{ code, std::move(msg) };
 }

@@ -518,21 +518,29 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 	}
 	event.thinking(true);
 
-	Mailer::SendError emailResult = guild->mailer->Send(ConstructEmail(userEmail, *codeResults));
+	Mailer::SendResult emailResult = guild->mailer->Send(ConstructEmail(userEmail, *codeResults));
 
-	if (emailResult.sendStatus == Mailer::SendErrorCode::Pass)
+	if (emailResult)
 	{
 		event.edit_original_response(dpp::message(
 			"Code sent to `" + userEmail + "`. Check your inbox, then run `/confirm <code>`.\n"
 			"Codes expire in 3 minutes. If it doesn't arrive, check the address above for typos and run /verify again."));
 		return;
 	}
+	const auto& err = emailResult.error();
 	mVerifier.RemoveUser(userId);
-	mBot.log(dpp::ll_error, "email send failed: " + emailResult.errorMessage);
 
-	std::string msg = (emailResult.sendStatus == Mailer::SendErrorCode::UserError)
-		? "Couldn't send to `" + userEmail + "` (" + emailResult.errorMessage + "). Check the address and run /verify again."
-		: "Couldn't send the email. Please try again later, or tell a server admin.";
+	std::string msg;
+	if (err.sendStatus == Mailer::SendErrorCode::ServerError)
+	{
+		mBot.log(dpp::ll_error, "SMTP send failed for guild " + event.command.guild_id.str() + ": " + err.errorMessage);
+		msg = "Couldn't send the email. Please try again later, or tell a server admin.";
+	}
+	else if (err.sendStatus == Mailer::SendErrorCode::UserError)
+	{
+		mBot.log(dpp::ll_warning, "Recipient rejected for guild " + event.command.guild_id.str() + ": " + err.errorMessage);
+		msg = "Couldn't send to `" + userEmail + "`. That address was rejected. Check it and run /verify again.";
+	}
 	event.edit_original_response(dpp::message(msg));
 }
 

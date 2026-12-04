@@ -7,9 +7,13 @@
 #include "StringUtils.h"
 
 //  --------------- std::unexpected return helper functions ---------------
+static inline std::unexpected<Verify::SubmissionError> failSubmit(Verify::SubmissionError error)
+{
+	return std::unexpected<Verify::SubmissionError>(error);
+}
 static inline std::unexpected<Verify::SubmissionError> failSubmit(Verify::SubmissionErrorCode code)
 {
-	return std::unexpected<Verify::SubmissionError>({ code });
+	return std::unexpected<Verify::SubmissionError>({code});
 }
 
 static inline std::unexpected<Verify::ConfirmationError> failConfirm(Verify::ConfirmationErrorCode code)
@@ -31,9 +35,12 @@ Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& vali
 
 	if (IsSubmittedLocked(userId)) // Overwrite user's old verification data if they try again
 	{
-		auto now = std::chrono::steady_clock::now();
-		if (now - mUserIdToVerificationData[userId].timestamp < scSubmissionCooldown) // Cooldown failure
-			return failSubmit(SubmissionErrorCode::CooldownFailure);
+		auto elapsed = std::chrono::steady_clock::now() - mUserIdToVerificationData[userId].timestamp;
+		if (elapsed < scSubmissionCooldown) // Cooldown failure
+		{
+			auto remaining = std::chrono::ceil<std::chrono::seconds>(scSubmissionCooldown - elapsed);
+			return failSubmit({ SubmissionErrorCode::CooldownFailure, remaining });
+		}
 		
 		RemoveUserLocked(userId); // Overwrite user when they double submit
 	}

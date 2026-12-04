@@ -28,6 +28,7 @@ public:
 	struct SubmissionError
 	{
 		SubmissionErrorCode code;
+		std::optional<std::chrono::seconds> cooldownDuration;
 	};
 	using SubmissionResult = std::expected<std::string, SubmissionError>; // Expected value of code returned by SubmitUser method
 	

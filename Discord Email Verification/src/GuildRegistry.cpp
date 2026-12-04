@@ -23,7 +23,7 @@ GuildRegistry::GuildRegistry()
         std::cerr << "Could not open the file!" << std::endl;
         return;
     }
-    try // TODO: make decision if should catch failures on release
+    try
     {
         json data = json::parse(file);
         file.close(); // TODO: is this good practice?

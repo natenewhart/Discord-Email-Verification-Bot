@@ -45,8 +45,8 @@ namespace Mailer
 	};
 	struct SendError // Error object which stores error code and detail (error message) string
 	{
-		SendErrorCode  sendStatus;
-		std::string errorMessage;
+		SendErrorCode code;
+		std::string   detail;
 	};
 	using SendResult = std::expected<void, SendError>;
 

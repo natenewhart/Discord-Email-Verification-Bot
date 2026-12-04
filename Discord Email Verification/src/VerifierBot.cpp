@@ -531,14 +531,14 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 	mVerifier.RemoveUser(userId);
 
 	std::string msg;
-	if (err.sendStatus == Mailer::SendErrorCode::ServerError)
+	if (err.code == Mailer::SendErrorCode::ServerError)
 	{
-		mBot.log(dpp::ll_error, "SMTP send failed for guild " + event.command.guild_id.str() + ": " + err.errorMessage);
+		mBot.log(dpp::ll_error, "SMTP send failed for guild " + event.command.guild_id.str() + ": " + err.detail);
 		msg = "Couldn't send the email. Please try again later, or tell a server admin.";
 	}
-	else if (err.sendStatus == Mailer::SendErrorCode::UserError)
+	else if (err.code == Mailer::SendErrorCode::UserError)
 	{
-		mBot.log(dpp::ll_warning, "Recipient rejected for guild " + event.command.guild_id.str() + ": " + err.errorMessage);
+		mBot.log(dpp::ll_warning, "Recipient rejected for guild " + event.command.guild_id.str() + ": " + err.detail);
 		msg = "Couldn't send to `" + userEmail + "`. That address was rejected. Check it and run /verify again.";
 	}
 	event.edit_original_response(dpp::message(msg));

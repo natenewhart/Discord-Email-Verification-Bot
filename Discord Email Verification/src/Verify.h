@@ -109,10 +109,11 @@ private:
 
     // ------------------- Constant Verifier Members -------------------
 	static constexpr size_t scMaxEmailUsernameLength = 64;
-	static constexpr size_t scMaxEmailLength         = 254; // Practical email length limit
-	static constexpr size_t scMaxDomainLength        = 253; // Maximum length of whole domain
 	static constexpr size_t scMaxDomainLabelLength   = 63;  // Maximum length of labels between each "." in domain (e.g. @domain.edu.com)
 public:
+	static constexpr size_t scMaxDomainLength = 253; // Maximum length of whole domain
+	static constexpr size_t scMaxEmailLength = 254; // Practical email length limit
+
 	static constexpr size_t scCodeLength = 6; // Length of hexadecimal verification code (must be in range [1, 15])
 	static constexpr size_t scMaxConfirmationAttempts = 5;
 	static constexpr std::chrono::minutes scVerificationLifetime = std::chrono::minutes(3); // Lifetime of verification code

@@ -61,7 +61,7 @@ private:
 	std::unique_ptr<const Mailer::IMailer> AllocateMailer(const json& guildJson, Mailer::Type type) const;
 	dpp::snowflake ConvertJsonId(const json& jsonItem) const;
 
-	bool WriteToConfigFile(json& configJson) const; // Write json file updates to disk
+	bool WriteToConfigFile(const json& configJson) const; // Write json file updates to disk
 
 private:
 	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;

@@ -221,7 +221,7 @@ dpp::snowflake GuildRegistry::ConvertJsonId(const json& jsonItem) const
 
 // --------------------------- AddGuildConfig + Helpers ---------------------------
 
-bool GuildRegistry::WriteToConfigFile(json& configJson) const 
+bool GuildRegistry::WriteToConfigFile(const json& configJson) const 
 {
     // Lock jsonMutex before calling this function
     std::string fileStr = configJson.dump(4) + '\n'; // Convert JSON data to string
@@ -234,9 +234,8 @@ bool GuildRegistry::WriteToConfigFile(json& configJson) const
     }
     outputFile.write(fileStr.data(), fileStr.size());
 
-    bool success = outputFile.good(); // I/O Error check
     outputFile.close();
-    return success;
+    return outputFile.good();
 }
 
 // ------------------- Exception and Validation Helpers -------------------

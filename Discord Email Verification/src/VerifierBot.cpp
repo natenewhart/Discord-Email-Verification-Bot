@@ -360,6 +360,17 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 
 	if (type == CommandNames::Config::Email::cConsole)
 	{
+		// Check if user inputted smtp options with console mode
+		SMTPInput extra = parseSMTPInput(sub, false);
+		if (extra.host || extra.port || extra.username || extra.password || extra.displayName)
+		{
+			event.reply(dpp::message("Console mode doesn't use SMTP settings. Run `/config email type:Console` with no other fields.")
+						.set_flags(dpp::m_ephemeral));
+			return;
+		}
+		// Early return if user is already in console mode
+		if (guildPtr->mailerType == Mailer::Type::Console) { event.reply(dpp::message("Email mode is already **console**. Nothing changed.").set_flags(dpp::m_ephemeral)); return; }
+
 		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [](json& guild) { guild[ConfigKeys::cMailer].clear(); guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "console"; });
 		ReplyConfigResult(event, results, "Email mode set to **console**. Verification codes will be printed to the bot's console instead of emailed (testing only).");
 	}
@@ -367,6 +378,9 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 	{
 		const bool switchingToSMTP = guildPtr->mailerType != Mailer::Type::SMTP; // Check if user is switching from one mailer type to smtp
 		SMTPInput smtp = parseSMTPInput(sub, switchingToSMTP);
+
+		// Early return if no change
+		if (!switchingToSMTP && !smtp.host && !smtp.port && !smtp.username && !smtp.password && !smtp.displayName) { event.reply(dpp::message("Already in **SMTP** mode and no fields were given. Nothing changed.").set_flags(dpp::m_ephemeral)); return; }
 
 		if (switchingToSMTP && (!smtp.host || !smtp.username || !smtp.password)) // Make certain fields required if switching mailer types using config
 		{
@@ -379,12 +393,19 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 		{
 			setGuildJsonSMTPMembers(guild, smtp);
 		});
-		ReplyConfigResult(event, results, "**SMTP** email mode successfully updated");
+		if (ReplyIfConfigFailed(event, results)) return;
+		
+		// Custom reply based on updated fields
+		std::string msg = switchingToSMTP ? "Email mode switched to **SMTP**." : "**SMTP** settings updated."; // Config mailer change
+		if (smtp.host)        msg += "\nHost: `" + *smtp.host + "`";
+		if (smtp.port)        msg += "\nPort: `" + std::to_string(*smtp.port) + "`";
+		if (smtp.username)    msg += "\nUsername: `" + *smtp.username + "`";
+		if (smtp.displayName) msg += "\nDisplay name: " + *smtp.displayName;
+		if (smtp.password)    msg += "\nPassword: updated";   // never print the value
+
+		event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 	}
-	else
-	{
-		event.reply(dpp::message("Unknown subcommand options.").set_flags(dpp::m_ephemeral));
-	}
+	else event.reply(dpp::message("Unknown subcommand options.").set_flags(dpp::m_ephemeral)); // Fallback
 }
 
 void VerifierBot::HandleConfigShow(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guildPtr)

@@ -139,31 +139,35 @@ bool Verify::RemoveUserFromQueue(tUserId userId)
 	return false;
 }
 
-std::expected<void, Verify::SubmissionError> Verify::VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const
+bool Verify::IsValidEmailFormat(std::string_view email) // Validate an email based on ruleset
 {
-	if (email.empty() || email.size() > scMaxEmailLength)
-		return failSubmit(SubmissionErrorCode::NameError);
+	if (email.empty() || email.size() > scMaxEmailLength) return false;
 
 	const size_t split = email.find('@');
-	if (split == std::string::npos || email.find('@', split + 1) != std::string::npos)
-		return failSubmit(SubmissionErrorCode::NameError); // Exactly one '@'
+	if (split == std::string_view::npos || email.find('@', split + 1) != std::string_view::npos)
+		return false; // Exactly one '@'
 
-	if (!IsValidUsername(email.substr(0, split))) // Validate email username characters
+	if (!IsValidUsername(email.substr(0, split))) return false;
+
+	return IsValidDomain(ToLower(std::string(email.substr(split + 1))));
+}
+
+std::expected<void, Verify::SubmissionError> Verify::VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email) const
+{
+	if (!IsValidEmailFormat(email))
 		return failSubmit(SubmissionErrorCode::NameError);
 
-	std::string domain = email.substr(split + 1);
-	domain = ToLower(domain);
-
-	if (!IsAllowedDomain(validDomains, domain))     // Check if input domain matches with list
+	std::string domain = ToLower(std::string(email.substr(email.find('@') + 1))); // Safe: format check guarantees one '@'
+	if (!IsAllowedDomain(validDomains, domain)) // Verify that domain is in validDomains
 		return failSubmit(SubmissionErrorCode::DomainError);
 
 	return {};
 }
 
-bool Verify::IsValidUsername(const std::string& username)
+bool Verify::IsValidUsername(std::string_view username)
 {
 	if (username.empty() || username.size() > scMaxEmailUsernameLength) return false;
-	if (username.front() == '.' || username.back() == '.')         return false; // No leading/trailing dot
+	if (username.front() == '.' || username.back() == '.')              return false; // No leading/trailing dot
 
 	char prev = '\0';
 	for (char ch : username)

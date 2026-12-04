@@ -73,6 +73,7 @@ public:
 	*/
 	static std::expected<std::vector<std::string>, std::string> NormalizeAndValidateDomainList(const std::vector<std::string>& rawDomains);
 	static std::optional<std::string> NormalizeAndValidateDomain(std::string domain);
+	static bool IsValidEmailFormat(std::string_view email); // one '@', valid username, valid domain format; no allowed-list check
 
 	// Clean Up
 	bool RemoveUser(tUserId userId); // Remove user return true if user is removed
@@ -87,8 +88,8 @@ private:
 	bool RemoveUserLocked(tUserId userId); // Remove user return true if user is removed [requires mutex lock before]
 	bool RemoveUserFromQueue(tUserId userId); // Move item in queue to the back of the queue
 
-	std::expected<void, SubmissionError> VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const;
-	static bool IsValidUsername(const std::string& username); // Checks if the username is valid based on safety ruleset
+	std::expected<void, SubmissionError> VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email) const;
+	static bool IsValidUsername(std::string_view username); // Checks if the username is valid based on safety ruleset
 	static bool IsAllowedDomain(const std::vector<std::string>& validDomains, std::string_view domain); // Checks if the inputted domain is on the list of validDomains
 
 	// Domain verification helpers

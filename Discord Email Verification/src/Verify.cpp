@@ -3,9 +3,14 @@
 #include <print>
 #include <random>
 
-static inline std::unexpected<Verify::SubmissionError> fail(Verify::SubmissionErrorCode code)
+static inline std::unexpected<Verify::SubmissionError> failSubmit(Verify::SubmissionErrorCode code)
 {
 	return std::unexpected<Verify::SubmissionError>({ code });
+}
+
+static inline std::unexpected<Verify::ConfirmationError> failConfirm(Verify::ConfirmationErrorCode code)
+{
+	return std::unexpected<Verify::ConfirmationError>({ code });
 }
 
 Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email)
@@ -23,7 +28,7 @@ Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& vali
 	{
 		auto now = std::chrono::steady_clock::now();
 		if (now - mUserIdToVerificationData[userId].timestamp < scSubmissionCooldown) // Cooldown failure
-			return fail(SubmissionErrorCode::CooldownFailure);
+			return failSubmit(SubmissionErrorCode::CooldownFailure);
 		
 		RemoveUserLocked(userId); // Overwrite user when they double submit
 	}
@@ -32,28 +37,29 @@ Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& vali
 	return mUserIdToVerificationData[userId].verificationCode; // Return verification code
 }
 
-Verify::ConfirmationErrorCode Verify::ConfirmUser(tUserId userId, const std::string& code)
+Verify::ConfirmationResult Verify::ConfirmUser(tUserId userId, const std::string& code)
 {
 	std::lock_guard<std::mutex> lock(mMutex);
 
 	RemoveExpiredSubmissionsLocked();
-	if (!IsSubmittedLocked(userId)) return ConfirmationErrorCode::UserNotFound; // User is not in system so fail
+	if (!IsSubmittedLocked(userId)) return failConfirm(ConfirmationErrorCode::UserNotFound); // User is not in system so fail
 
 	std::string normCode = Verify::ToUpper(code);
-	if (mUserIdToVerificationData[userId].verificationCode == normCode)
+	auto& data = mUserIdToVerificationData[userId];
+	if (data.verificationCode == normCode)
 	{
 		RemoveUserLocked(userId);
-		return ConfirmationErrorCode::Pass;
+		return {};
 	}
 
-	mUserIdToVerificationData[userId].confirmationAttempts++;
-	if (mUserIdToVerificationData[userId].confirmationAttempts >= scMaxConfirmationAttempts)
+	data.confirmationAttempts++;
+	if (data.confirmationAttempts >= scMaxConfirmationAttempts)
 	{
 		RemoveUserLocked(userId);
-		return ConfirmationErrorCode::TooManyAttempts;
+		return failConfirm(ConfirmationErrorCode::TooManyAttempts);
 	}
 
-	return ConfirmationErrorCode::WrongCode;
+	return failConfirm(ConfirmationErrorCode::WrongCode);
 }
 
 std::string Verify::GetVerificationCode(tUserId userId)
@@ -136,20 +142,20 @@ bool Verify::RemoveUserFromQueue(tUserId userId)
 std::expected<void, Verify::SubmissionError> Verify::VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const
 {
 	if (email.empty() || email.size() > scMaxEmailLength)
-		return fail(SubmissionErrorCode::NameError);
+		return failSubmit(SubmissionErrorCode::NameError);
 
 	const size_t split = email.find('@');
 	if (split == std::string::npos || email.find('@', split + 1) != std::string::npos)
-		return fail(SubmissionErrorCode::NameError); // Exactly one '@'
+		return failSubmit(SubmissionErrorCode::NameError); // Exactly one '@'
 
 	if (!IsValidUsername(email.substr(0, split))) // Validate email username characters
-		return fail(SubmissionErrorCode::NameError);
+		return failSubmit(SubmissionErrorCode::NameError);
 
 	std::string domain = email.substr(split + 1);
 	domain = ToLower(domain);
 
 	if (!IsAllowedDomain(validDomains, domain))     // Check if input domain matches with list
-		return fail(SubmissionErrorCode::DomainError);
+		return failSubmit(SubmissionErrorCode::DomainError);
 
 	return {};
 }

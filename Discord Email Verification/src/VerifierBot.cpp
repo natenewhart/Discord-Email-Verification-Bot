@@ -576,26 +576,29 @@ void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event, const GuildRe
 	auto userId = event.command.usr.id;
 	std::string verificationCode = std::get<std::string>(event.get_parameter(std::string(CommandNames::Confirm::cCode)));
 
-	switch (mVerifier.ConfirmUser(userId, verificationCode))
-	{
-	case Verify::ConfirmationErrorCode::Pass: // TODO: add roll creation here for passing
+	Verify::ConfirmationResult result = mVerifier.ConfirmUser(userId, verificationCode);
+	if (result)
 	{
 		AddVerifiedRole(event, guild);
 		event.reply(dpp::message("Confirmation successful!").set_flags(dpp::m_ephemeral));
-		break;
+		return;
 	}
+
+	// Handle error types
+	std::string msg;
+	switch (result.error().code)
+	{
 	case Verify::ConfirmationErrorCode::UserNotFound:
-		event.reply(dpp::message("No active code. Codes expire after 3 minutes, so use /verify to start over.")
-					.set_flags(dpp::m_ephemeral));
+		msg = "No active code. Codes expire after 3 minutes, so use /verify to start over.";
 		break;
 	case Verify::ConfirmationErrorCode::WrongCode:
-		event.reply(dpp::message("Incorrect code.").set_flags(dpp::m_ephemeral));
+		msg = "Incorrect code.";
 		break;
 	case Verify::ConfirmationErrorCode::TooManyAttempts:
-		event.reply(dpp::message("Too many attempts. Start again with /verify.")
-					.set_flags(dpp::m_ephemeral));
+		msg = "Too many attempts. Start again with /verify.";
 		break;
 	}
+	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 }
 
 void VerifierBot::AddVerifiedRole(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)

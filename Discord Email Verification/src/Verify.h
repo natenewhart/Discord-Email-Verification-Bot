@@ -28,7 +28,7 @@ public:
 	
 	enum class ConfirmationErrorCode // Result types for ConfirmUser
 	{
-		Pass, UserNotFound, WrongCode, TooManyAttempts,
+		UserNotFound, WrongCode, TooManyAttempts,
 	};
 	struct ConfirmationError
 	{
@@ -56,7 +56,7 @@ public:
 
 	// TODO: clarify this once fineshed
 	SubmissionResult SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email); // Store user data and create std::expected verification code; on failure return Result struct with relevant failure information.
-	ConfirmationErrorCode ConfirmUser(tUserId userId, const std::string& code); // Check if the provided code is correct and return true if passed
+	ConfirmationResult ConfirmUser(tUserId userId, const std::string& code); // Check if the provided code is correct and return true if passed
 	
 	// Getters
 	std::string GetVerificationCode(tUserId userId); // Get the verification code tied to userId

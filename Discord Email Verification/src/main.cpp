@@ -54,7 +54,6 @@ int BotMain()
 	if (!Env::load()) return -1;
 
     VerifierBot bot;
-    if (!bot.GetStatus()) return -1; // File load check
 
     bot.Start();
     return 0;

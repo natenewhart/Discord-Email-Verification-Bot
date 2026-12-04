@@ -132,20 +132,20 @@ bool Verify::RemoveUserFromQueue(tUserId userId)
 Verify::SubmissionResults Verify::VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const
 {
 	if (email.empty() || email.size() > scMaxEmailLength)
-		return SubmissionResults::EmailNameError;
+		return SubmissionResults::NameError;
 
 	const size_t split = email.find('@');
 	if (split == std::string::npos || email.find('@', split + 1) != std::string::npos)
-		return SubmissionResults::EmailNameError; // Exactly one '@'
+		return SubmissionResults::NameError; // Exactly one '@'
 
 	if (!IsValidUsername(email.substr(0, split))) // Validate email username characters
-		return SubmissionResults::EmailNameError;
+		return SubmissionResults::NameError;
 
 	std::string domain = email.substr(split + 1);
 	domain = ToLower(domain);
 
 	if (!IsAllowedDomain(validDomains, domain))     // Check if input domain matches with list
-		return SubmissionResults::EmailDomainError; 
+		return SubmissionResults::DomainError; 
 
 	return SubmissionResults::Pass;
 }

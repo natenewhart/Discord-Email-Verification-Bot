@@ -500,7 +500,7 @@ void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, const Guil
 
 void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
 {
-	auto userId = event.command.usr.id;
+	auto userId    = event.command.usr.id;
 	auto userEmail = std::get<std::string>(event.get_parameter(std::string(CommandNames::Verify::cEmail)));
 
 	if (IsVerified(event.command.member, guild)) // Pass when user already has verified role
@@ -511,9 +511,8 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 	}
 
 	std::string verificationCode = "fallback"; // Verification code given by SubmitUser
-	switch (mVerifier.SubmitUser(guild->domains, userId, userEmail, verificationCode))
-	{
-	case Verify::SubmissionResults::Pass:
+	auto results = mVerifier.SubmitUser(guild->domains, userId, userEmail, verificationCode);
+	if (results == Verify::SubmissionResults::Pass)
 	{
 		event.thinking(true);
 
@@ -522,37 +521,47 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 		if (emailResult.sendStatus == Mailer::SendStatus::Pass)
 		{
 			event.edit_original_response(dpp::message(
-				"Check your inbox, then run /confirm <code>. If it doesn't arrive in a few minutes, "
-				"check the spelling of your address and run /verify again."));
+				"Code sent to `" + userEmail + "`. Check your inbox, then run `/confirm <code>`.\n"
+				"Codes expire in 3 minutes. If it doesn't arrive, check the address above for typos and run /verify again."));
+			return;
 		}
-		else // TODO: take user and server errors handled differently from mailer
-		{
-			mVerifier.RemoveUser(userId);
-			mBot.log(dpp::ll_error, "email send failed: " + emailResult.errorMessage);
-			event.edit_original_response(dpp::message(
-				"Couldn't send the email. Please try again later."));
-		}
-		break;
+		mVerifier.RemoveUser(userId);
+		mBot.log(dpp::ll_error, "email send failed: " + emailResult.errorMessage);
+
+		std::string msg = (emailResult.sendStatus == Mailer::SendStatus::UserError)
+			? "Couldn't send to `" + userEmail + "` (" + emailResult.errorMessage + "). Check the address and run /verify again."
+			: "Couldn't send the email. Please try again later, or tell a server admin.";
+		event.edit_original_response(dpp::message(msg));
+		return;
 	}
-	case Verify::SubmissionResults::CooldownFailure:
-		event.reply(dpp::message("Verification cooldown, wait 20s between /verify calls")
-					.set_flags(dpp::m_ephemeral)); // Hidden message only to user
-		break;
-	case Verify::SubmissionResults::EmailDomainError:
-		event.reply(dpp::message("Verification Failure: email domain is invalid")
-					.set_flags(dpp::m_ephemeral)); // Hidden message only to user
-		break;
-	case Verify::SubmissionResults::EmailNameError:
-		event.reply(dpp::message("Verification Failure: email name error")
-					.set_flags(dpp::m_ephemeral)); // Hidden message only to user
-		break;
-	}
+	ReplyVerifierSubmitFail(event, results, guild->domains);
 }
 
 bool VerifierBot::IsVerified(const dpp::guild_member& member, const GuildRegistry::ConfigPtr& guild) const
 {
 	const auto& roles = member.get_roles();
 	return std::find(roles.begin(), roles.end(), guild->verifiedRoleId) != roles.end();
+}
+
+void VerifierBot::ReplyVerifierSubmitFail(const dpp::slashcommand_t& event, Verify::SubmissionResults result, const std::vector<std::string>& allowedDomains)
+{
+	std::string msg;
+	switch (result)
+	{
+	case Verify::SubmissionResults::DomainError:
+		msg = "Only emails from " + joinStrings(allowedDomains) + " can verify here.";
+		break;
+	case Verify::SubmissionResults::NameError:
+		msg = "That doesn't look like a valid email address. Example: you@school.edu";
+		break;
+	case Verify::SubmissionResults::CooldownFailure:
+		msg = "You're doing that too fast. Please wait 20s and try again.";
+		break;
+	default:
+		msg = "Something went wrong. Please try again.";
+		break;
+	}
+	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 }
 
 void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event, const GuildRegistry::ConfigPtr& guild)

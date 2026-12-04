@@ -18,7 +18,7 @@ class Verify
 public:
 	enum class SubmissionResults // Result types for SubmitUser
 	{
-		Pass, CooldownFailure, EmailDomainError, EmailNameError
+		Pass, CooldownFailure, DomainError, NameError
 	};
 	enum class ConfirmationResults // Result types for ConfirmUser
 	{

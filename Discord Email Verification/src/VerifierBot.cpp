@@ -578,20 +578,20 @@ void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event, const GuildRe
 
 	switch (mVerifier.ConfirmUser(userId, verificationCode))
 	{
-	case Verify::ConfirmationResults::Pass: // TODO: add roll creation here for passing
+	case Verify::ConfirmationErrorCode::Pass: // TODO: add roll creation here for passing
 	{
 		AddVerifiedRole(event, guild);
 		event.reply(dpp::message("Confirmation successful!").set_flags(dpp::m_ephemeral));
 		break;
 	}
-	case Verify::ConfirmationResults::UserNotFound:
+	case Verify::ConfirmationErrorCode::UserNotFound:
 		event.reply(dpp::message("No active code. Codes expire after 3 minutes, so use /verify to start over.")
 					.set_flags(dpp::m_ephemeral));
 		break;
-	case Verify::ConfirmationResults::WrongCode:
+	case Verify::ConfirmationErrorCode::WrongCode:
 		event.reply(dpp::message("Incorrect code.").set_flags(dpp::m_ephemeral));
 		break;
-	case Verify::ConfirmationResults::TooManyAttempts:
+	case Verify::ConfirmationErrorCode::TooManyAttempts:
 		event.reply(dpp::message("Too many attempts. Start again with /verify.")
 					.set_flags(dpp::m_ephemeral));
 		break;

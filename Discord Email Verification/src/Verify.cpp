@@ -32,28 +32,28 @@ Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& vali
 	return mUserIdToVerificationData[userId].verificationCode; // Return verification code
 }
 
-Verify::ConfirmationResults Verify::ConfirmUser(tUserId userId, const std::string& code)
+Verify::ConfirmationErrorCode Verify::ConfirmUser(tUserId userId, const std::string& code)
 {
 	std::lock_guard<std::mutex> lock(mMutex);
 
 	RemoveExpiredSubmissionsLocked();
-	if (!IsSubmittedLocked(userId)) return ConfirmationResults::UserNotFound; // User is not in system so fail
+	if (!IsSubmittedLocked(userId)) return ConfirmationErrorCode::UserNotFound; // User is not in system so fail
 
 	std::string normCode = Verify::ToUpper(code);
 	if (mUserIdToVerificationData[userId].verificationCode == normCode)
 	{
 		RemoveUserLocked(userId);
-		return ConfirmationResults::Pass;
+		return ConfirmationErrorCode::Pass;
 	}
 
 	mUserIdToVerificationData[userId].confirmationAttempts++;
 	if (mUserIdToVerificationData[userId].confirmationAttempts >= scMaxConfirmationAttempts)
 	{
 		RemoveUserLocked(userId);
-		return ConfirmationResults::TooManyAttempts;
+		return ConfirmationErrorCode::TooManyAttempts;
 	}
 
-	return ConfirmationResults::WrongCode;
+	return ConfirmationErrorCode::WrongCode;
 }
 
 std::string Verify::GetVerificationCode(tUserId userId)

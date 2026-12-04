@@ -37,15 +37,14 @@ Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& vali
 	std::lock_guard<std::mutex> lock(mMutex);
 	RemoveExpiredSubmissionsLocked();
 
-	if (IsSubmittedLocked(userId)) // Overwrite user's old verification data if they try again
+	if (IsSubmittedLocked(userId)) // Overwrite user's old verification data if they run back to back submissions
 	{
 		auto elapsed = std::chrono::steady_clock::now() - mUserIdToVerificationData[userId].timestamp;
-		if (elapsed < scSubmissionCooldown) // Cooldown failure
+		if (elapsed < scSubmissionCooldown)
 		{
 			auto remaining = std::chrono::ceil<std::chrono::seconds>(scSubmissionCooldown - elapsed);
-			return failSubmit({ SubmissionErrorCode::CooldownFailure, remaining });
+			return failSubmit({ SubmissionErrorCode::CooldownFailure, remaining }); // Cooldown failure
 		}
-		
 		RemoveUserLocked(userId); // Overwrite user when they double submit
 	}
 

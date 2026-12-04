@@ -194,7 +194,6 @@ dpp::slashcommand VerifierBot::BuildConfigCommand() const
 
 dpp::slashcommand VerifierBot::BuildVerifyCommand() const
 {
-	// limit the confirm max to the 6 digit code limit. Also make the constants in Verify.h accessable somehow publicly idk
 	dpp::slashcommand verify(std::string(CommandNames::cVerify), "Enter your email", mBot.me.id);
 	verify.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Verify::cEmail), "Your email address", true));
 	return verify;
@@ -203,7 +202,9 @@ dpp::slashcommand VerifierBot::BuildVerifyCommand() const
 dpp::slashcommand VerifierBot::BuildConfirmCommand() const
 {
 	dpp::slashcommand confirm(std::string(CommandNames::cConfirm), "Enter the code you received by email", mBot.me.id);
-	confirm.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Confirm::cCode), "The code from your email", true));
+	confirm.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Confirm::cCode), "The code from your email", true)
+					   .set_min_length(static_cast<int64_t>(Verify::scCodeLength))
+					   .set_max_length(static_cast<int64_t>(Verify::scCodeLength)));
 	return confirm;
 }
 
@@ -230,11 +231,12 @@ void VerifierBot::OnSlashCommand(const dpp::slashcommand_t& event)
 
 void VerifierBot::HandleHelp(const dpp::slashcommand_t& event)
 {
-	std::string msg =
+	std::string msg = std::format(
 		"**How to verify**\n"
 		"1. `/verify email:you@school.edu` to get a code emailed to you.\n"
-		"2. `/confirm code:123456` to enter it. You'll get the verified role.\n"
-		"Codes expire after 3 minutes.";
+		"2. `/confirm code:<your_code>` to enter it. You'll get the verified role.\n"
+		"Codes expire after {} minutes.",
+		Verify::scVerificationLifetime.count());
 
 	if (event.command.get_resolved_permission(event.command.usr.id).can(dpp::p_administrator))
 	{
@@ -522,9 +524,10 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 
 	if (emailResult)
 	{
-		event.edit_original_response(dpp::message(
-			"Code sent to `" + userEmail + "`. Check your inbox, then run `/confirm <code>`.\n"
-			"Codes expire in 3 minutes. If it doesn't arrive, check the address above for typos and run /verify again."));
+		event.edit_original_response(dpp::message(std::format(
+			"Code sent to `{}`. Check your inbox, then run `/confirm <code>`.\n"
+			"Codes expire in {} minutes. If it doesn't arrive, check the address above for typos and run /verify again.",
+			userEmail, Verify::scVerificationLifetime.count())));
 		return;
 	}
 	const auto& err = emailResult.error();
@@ -562,7 +565,7 @@ void VerifierBot::ReplyVerifierSubmitFail(const dpp::slashcommand_t& event, cons
 		msg = "That doesn't look like a valid email address. Example: you@school.edu";
 		break;
 	case Verify::SubmissionErrorCode::CooldownFailure:
-		msg = "You're doing that too fast. Please wait 20s and try again.";
+		msg = std::format("You're doing that too fast. Please wait {}s and try again.", Verify::scSubmissionCooldown.count());
 		break;
 	default:
 		msg = "Something went wrong. Please try again.";
@@ -589,7 +592,7 @@ void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event, const GuildRe
 	switch (result.error().code)
 	{
 	case Verify::ConfirmationErrorCode::UserNotFound:
-		msg = "No active code. Codes expire after 3 minutes, so use /verify to start over.";
+		msg = std::format("No active code. Codes expire after {} minutes, so use /verify to start over.", Verify::scVerificationLifetime.count());
 		break;
 	case Verify::ConfirmationErrorCode::WrongCode:
 		msg = "Incorrect code.";
@@ -652,7 +655,7 @@ Mailer::Email VerifierBot::ConstructEmail(std::string to, std::string code)
 	Mailer::Email email;
 	email.to      = to;
 	email.subject = "Discord Verification Code";
-	email.body    = "Your verification code is " + code + "\nThis code expires in 3m.";
+	email.body    = std::format("Your code expires in {} minutes.", Verify::scVerificationLifetime.count());
 	return email;
 }
 

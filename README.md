@@ -52,18 +52,19 @@ Each server has its own settings (verified role, allowed domains and mailer), st
   - Both classes can be used for email verification and sending in any other project or library.
 	
 ## Code layout
+**[Browse the source code](src/)**
 
 | File | Purpose |
 | --- | --- |
-| `main.cpp` | Entry point |
-| `VerifierBot.h` | Builds the slash commands and handles them |
-| `GuildRegistry.h` | Loads, validates, edits and saves the per-server config (JSON) |
-| `Verify.h` | Standalone email verification class. Handles timeouts, verification attempts, code creation (independent from email sending system) |
-| `Mailer.h` | `IMailer` interface with `SMTP` and `Console` implementations. Handles all email sending and can be expanded to utilize different email sending formats. |
-| `CommandNames.h` | Slash command and option names as constants |
-| `ConfigKeys.h` | JSON key names as constants |
-| `StringUtils.h` | Shared string helpers |
-| `EnvLoader.h` | Small `.env` loader library (`BOT_TOKEN`, `CONFIG_FILE`) |
+| [`main.cpp`](src/main.cpp) | Entry point |
+| [`VerifierBot.h`](src/VerifierBot.h) | Builds the slash commands and handles them |
+| [`GuildRegistry.h`](src/GuildRegistry.h) | Loads, validates, edits and saves the per-server config (JSON) |
+| [`Verify.h`](src/Verify.h) | Standalone email verification class. Handles timeouts, verification attempts, code creation (independent from email sending system) |
+| [`Mailer.h`](src/Mailer.h) | `IMailer` interface with `SMTP` and `Console` implementations. Handles all email sending and can be expanded to utilize different email sending formats. |
+| [`CommandNames.h`](src/CommandNames.h) | Slash command and option names as constants |
+| [`ConfigKeys.h`](src/ConfigKeys.h) | JSON key names as constants |
+| [`StringUtils.h`](src/StringUtils.h) | Shared string helpers |
+| [`EnvLoader.h`](src/EnvLoader.h) | Small `.env` loader library (`BOT_TOKEN`, `CONFIG_FILE`) |
 
 ## Dependencies
 

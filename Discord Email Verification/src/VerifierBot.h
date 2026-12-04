@@ -61,8 +61,8 @@ private:
 	//					   const std::string& successMsg, const std::string& failMsg = "");
 
 	static std::string DescribeConfigErrorCode(GuildRegistry::ConfigErrorCode result); // Describe the failure reason of a GuildRegistry::ConfigResult
-	static void ReplyConfigResult(const dpp::slashcommand_t& event, const GuildRegistry::ConfigExpected& result, const std::string& successMsg, const std::string& failMsg = "");
-	static bool ReplyIfConfigFailed(const dpp::slashcommand_t& event, const GuildRegistry::ConfigExpected& result, const std::string& failMsg = "");
+	static void ReplyConfigResult(const dpp::slashcommand_t& event, const GuildRegistry::ConfigResult& result, const std::string& successMsg, const std::string& failMsg = "");
+	static bool ReplyIfConfigFailed(const dpp::slashcommand_t& event, const GuildRegistry::ConfigResult& result, const std::string& failMsg = "");
 		//static void ReplyConfigResult(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result,   // Reply with success or failure message based on GuildRegistry::ConfigResult
 	//							  const std::string& successMsg, const std::string& failMsg = "");
 

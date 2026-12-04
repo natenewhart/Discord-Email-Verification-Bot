@@ -39,7 +39,7 @@ public:
 	*  Returns a shared ptr to updated Config data on success
 	*  On failure return ConfigError object with error code + error detail
 	*/
-	using ConfigExpected = std::expected<ConfigPtr, ConfigError>;
+	using ConfigResult = std::expected<ConfigPtr, ConfigError>;
 
 
 public:
@@ -50,11 +50,11 @@ public:
 	ConfigPtr Find(dpp::snowflake guildId) const; // Find and return guild data given inputted guild id, if not present return nullptr
 	std::unordered_map<dpp::snowflake, ConfigPtr> GetAll() const;
 	std::expected<void, ConfigError> DeleteConfig(dpp::snowflake id); // Delete guild config from map and disk
-	ConfigExpected CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create); // Create new guild config; only runs if guild doesn't exist
-	ConfigExpected UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit);   // Edit config values given edit function; will not run if guild doesn't exist
+	ConfigResult CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create); // Create new guild config; only runs if guild doesn't exist
+	ConfigResult UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit);   // Edit config values given edit function; will not run if guild doesn't exist
 
 private:
-	ConfigExpected EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
+	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
 
 	ConfigPtr ConfigPtrFromJson(const json& guild); // ConfigPtr constructor using json data
 

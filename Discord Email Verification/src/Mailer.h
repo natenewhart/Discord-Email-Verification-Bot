@@ -37,18 +37,18 @@ namespace Mailer
 		std::string body;
 	};
 
-	enum class SendStatus // Email send status results
+	enum class SendErrorCode // Email send status results
 	{
 		Pass,        // Successful send
 		UserError,   // Error from bad to address (receiving email address)
 		ServerError  // Server side error from host, from address, password, etc
 	};
-
-	struct SendResult // Result of send function
+	struct SendError // Result of send function
 	{
-		SendStatus  sendStatus;
+		SendErrorCode  sendStatus;
 		std::string errorMessage;
 	};
+	//using CommDlg_FindReplace_SendResult = ;
 
 	class IMailer
 	{
@@ -56,14 +56,14 @@ namespace Mailer
 		IMailer() = default;
 		virtual ~IMailer() = default;
 
-		virtual SendResult Send(const Email& message) const = 0; // Send email
+		virtual SendError Send(const Email& message) const = 0; // Send email
 	};
 
 	// Simple console mailer which prints email to console
 	class Console : public IMailer
 	{
 	public:
-		SendResult Send(const Email& message) const override;
+		SendError Send(const Email& message) const override;
 	};
 
 	// TODO: move to new file because this uses a complete isolated library so should be isolated
@@ -73,7 +73,7 @@ namespace Mailer
 		SMTP(const std::string& host, unsigned int port, const std::string& username,
 			 const std::string& password, const std::string& displayName = "");
 
-		SendResult Send(const Email& message) const override;
+		SendError Send(const Email& message) const override;
 
 		// Getters
 		unsigned int GetPort() const;
@@ -83,7 +83,7 @@ namespace Mailer
 		std::string  GetDisplayName() const;
 
 	private:
-		SendStatus ParseErrorNumber(int error) const; // Return correct send status based on SMTP error number
+		SendErrorCode ParseErrorNumber(int error) const; // Return correct send status based on SMTP error number
 
 	private:
 		unsigned int mPort;

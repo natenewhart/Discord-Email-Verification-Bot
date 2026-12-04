@@ -8,7 +8,7 @@ static inline std::unexpected<Verify::SubmissionErrorCode> fail(Verify::Submissi
 	return std::unexpected(code);
 }
 
-Verify::SubmissionExpected Verify::SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email)
+Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email)
 {
 	// Validate email first
 	email = TrimString(std::move(email));

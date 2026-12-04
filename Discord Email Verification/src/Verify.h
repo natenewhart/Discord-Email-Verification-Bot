@@ -24,7 +24,7 @@ public:
 	{
 		Pass, UserNotFound, WrongCode, TooManyAttempts,
 	};
-	using SubmissionExpected = std::expected<std::string, SubmissionErrorCode>; // Expected value of code returned by SubmitUser method
+	using SubmissionResult = std::expected<std::string, SubmissionErrorCode>; // Expected value of code returned by SubmitUser method
 private:
 	using tUserId = uint64_t; // Integer type wrapper for user IDs
 	struct UserData
@@ -45,7 +45,7 @@ public:
 	Verify() = default;
 
 	// TODO: clarify this once fineshed
-	SubmissionExpected SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email); // Store user data and generate code for verification return true if user is not in system. If user is already in system return false and fail
+	SubmissionResult  SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email); // Store user data and generate code for verification return true if user is not in system. If user is already in system return false and fail
 	ConfirmationResults ConfirmUser(tUserId userId, const std::string& code); // Check if the provided code is correct and return true if passed
 	
 	// Getters

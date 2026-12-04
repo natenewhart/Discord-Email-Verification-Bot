@@ -279,7 +279,7 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 		guild[ConfigKeys::cAllowedDomains] = domainList;
 	};
 
-	GuildRegistry::ConfigExpected results;
+	GuildRegistry::ConfigResult results;
 	std::string mailerDetails;
 
 	if (sub.name == CommandNames::Setup::cConsole)
@@ -443,7 +443,7 @@ std::string VerifierBot::DescribeConfigErrorCode(GuildRegistry::ConfigErrorCode 
 	}
 }
 
-bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, const GuildRegistry::ConfigExpected& result, const std::string& failMsg)
+bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, const GuildRegistry::ConfigResult& result, const std::string& failMsg)
 {
 	if (result) return false;
 
@@ -457,7 +457,7 @@ bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, const Gu
 	return true;
 }
 
-void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, const GuildRegistry::ConfigExpected& result, const std::string& successMsg, const std::string& failMsg)
+void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, const GuildRegistry::ConfigResult& result, const std::string& successMsg, const std::string& failMsg)
 {
 	if (!ReplyIfConfigFailed(event, result, failMsg))
 		event.reply(dpp::message(successMsg).set_flags(dpp::m_ephemeral));
@@ -518,9 +518,9 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 	}
 	event.thinking(true);
 
-	Mailer::SendResult emailResult = guild->mailer->Send(ConstructEmail(userEmail, *codeResults));
+	Mailer::SendError emailResult = guild->mailer->Send(ConstructEmail(userEmail, *codeResults));
 
-	if (emailResult.sendStatus == Mailer::SendStatus::Pass)
+	if (emailResult.sendStatus == Mailer::SendErrorCode::Pass)
 	{
 		event.edit_original_response(dpp::message(
 			"Code sent to `" + userEmail + "`. Check your inbox, then run `/confirm <code>`.\n"
@@ -530,7 +530,7 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 	mVerifier.RemoveUser(userId);
 	mBot.log(dpp::ll_error, "email send failed: " + emailResult.errorMessage);
 
-	std::string msg = (emailResult.sendStatus == Mailer::SendStatus::UserError)
+	std::string msg = (emailResult.sendStatus == Mailer::SendErrorCode::UserError)
 		? "Couldn't send to `" + userEmail + "` (" + emailResult.errorMessage + "). Check the address and run /verify again."
 		: "Couldn't send the email. Please try again later, or tell a server admin.";
 	event.edit_original_response(dpp::message(msg));

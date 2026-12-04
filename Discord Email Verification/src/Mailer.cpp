@@ -37,10 +37,10 @@ namespace Mailer
 
     // ------------------------------ Console Mailer ------------------------------
 
-	SendResult Console::Send(const Email& message) const
+	SendError Console::Send(const Email& message) const
 	{
 		std::println("\nTo: {}\nSubject: {}\n\n{}", message.to, message.subject, message.body);
-		return { SendStatus::Pass, "" };
+		return { SendErrorCode::Pass, "" };
 	}
 
 	// ------------------------------ SMTP Mailer ------------------------------
@@ -53,7 +53,7 @@ namespace Mailer
 		, mDisplayName(displayName)
 	{}
 
-	SendResult SMTP::Send(const Email& message) const
+	SendError SMTP::Send(const Email& message) const
 	{
 		using namespace jed_utils::cpp;
 		try
@@ -72,7 +72,7 @@ namespace Mailer
 		}
 		catch (const std::exception& err) // bad addresses throw std::invalid_argument
 		{
-			return { SendStatus::ServerError, std::string(err.what()) + " std::exception thrown" };
+			return { SendErrorCode::ServerError, std::string(err.what()) + " std::exception thrown" };
 		}
 	}
 	
@@ -105,13 +105,13 @@ namespace Mailer
 
 	// ------------------------------- Helpers -------------------------------
 
-	SendStatus SMTP::ParseErrorNumber(int error) const
+	SendErrorCode SMTP::ParseErrorNumber(int error) const
 	{
 		switch (error)
 		{
-		case 0:   return SendStatus::Pass;
-		case -87: return SendStatus::UserError; // RCPT TO rejected: the recipient address was refused
-		default:  return SendStatus::ServerError;
+		case 0:   return SendErrorCode::Pass;
+		case -87: return SendErrorCode::UserError; // RCPT TO rejected: the recipient address was refused
+		default:  return SendErrorCode::ServerError;
 		}
 	}
 }

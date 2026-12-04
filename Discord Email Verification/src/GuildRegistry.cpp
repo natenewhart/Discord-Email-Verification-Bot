@@ -98,7 +98,7 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
     }
 }
 
-GuildRegistry::ConfigExpected GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
+GuildRegistry::ConfigResult GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
 {
     std::lock_guard<std::mutex> jsonLock(mJsonMutex);
     if (DoesGuildExist(id)) return fail(ConfigErrorCode::GuildAlreadyExists);
@@ -106,7 +106,7 @@ GuildRegistry::ConfigExpected GuildRegistry::CreateConfig(dpp::snowflake id, con
     return EditConfig(id, create);
 }
 
-GuildRegistry::ConfigExpected GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
+GuildRegistry::ConfigResult GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
     std::lock_guard<std::mutex> jsonLock(mJsonMutex);
 	if (!DoesGuildExist(id)) return fail(ConfigErrorCode::GuildNotFound);
@@ -137,7 +137,7 @@ bool GuildRegistry::DoesGuildExist(dpp::snowflake id) const
 * After editing the json it writes to file and writes to the map with a new ConfigPtr
 * All json and file failures are caught and returned to the results enum
 */
-GuildRegistry::ConfigExpected GuildRegistry::EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
+GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
     // TODO: all fail() calls need to have error message added if applicable
     std::ifstream file(Env::getVar("CONFIG_FILE"));

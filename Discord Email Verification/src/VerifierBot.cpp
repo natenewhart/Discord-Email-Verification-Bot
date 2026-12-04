@@ -329,11 +329,12 @@ void VerifierBot::HandleConfigDomains(const dpp::slashcommand_t& event, dpp::com
 		return;
 	}
 	auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&domainList](json& guild) {guild.at(ConfigKeys::cAllowedDomains) = domainList; });
+	// TODO: don't pull from the non normalized domain list
 	ReplyConfigResult(event, results, "Allowed domains set to: " + joinStrings(domainList));
 }
 
 
-void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::command_data_option& sub, const GuildRegistry::ConfigPtr& guild)
+void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::command_data_option& sub, const GuildRegistry::ConfigPtr& guildPtr)
 {
 	std::string type;
 	for (const auto& opt : sub.options)
@@ -348,7 +349,7 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 	{
 		SMTPInput smtp = parseSMTPInput(sub);
 
-		if (guild->mailerType != Mailer::Type::SMTP) // Make certain fields required if switching mailer types using config
+		if (guildPtr->mailerType != Mailer::Type::SMTP) // Make certain fields required if switching mailer types using config
 		{
 			if (!smtp.host || !smtp.username || !smtp.password)
 			{
@@ -370,16 +371,16 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 	}
 }
 
-void VerifierBot::HandleConfigShow(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
+void VerifierBot::HandleConfigShow(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guildPtr)
 {
 	std::string settings = "**Current settings**\n";
-	settings += "Verified role: " + (guild->verifiedRoleId.empty()
+	settings += "Verified role: " + (guildPtr->verifiedRoleId.empty()
 									 ? std::string("not set")
-									 : "<@&" + std::to_string(static_cast<uint64_t>(guild->verifiedRoleId)) + ">") + "\n";
-	settings += "Allowed domains: " + (guild->domains.empty()
+									 : "<@&" + std::to_string(static_cast<uint64_t>(guildPtr->verifiedRoleId)) + ">") + "\n";
+	settings += "Allowed domains: " + (guildPtr->domains.empty()
 									   ? std::string("none")
-									   : joinStrings(guild->domains)) + "\n";
-	settings += "Email mode: " + Mailer::TypeToString(guild->mailerType);
+									   : joinStrings(guildPtr->domains)) + "\n";
+	settings += "Email mode: " + Mailer::TypeToString(guildPtr->mailerType);
 
 	event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
 }

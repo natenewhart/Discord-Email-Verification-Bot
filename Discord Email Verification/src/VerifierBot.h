@@ -39,8 +39,8 @@ private:
 	void HandleConfig       (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
 	void HandleConfigRole   (const dpp::slashcommand_t& event, dpp::command_data_option& sub);
 	void HandleConfigDomains(const dpp::slashcommand_t& event, dpp::command_data_option& sub);
-	void HandleConfigEmail  (const dpp::slashcommand_t& event, dpp::command_data_option& sub, const GuildRegistry::ConfigPtr& guild);
-	void HandleConfigShow   (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
+	void HandleConfigEmail  (const dpp::slashcommand_t& event, dpp::command_data_option& sub, const GuildRegistry::ConfigPtr& guildPtr);
+	void HandleConfigShow   (const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guildPtr);
 
 	// ---------------- /verify ----------------
 	dpp::slashcommand BuildVerifyCommand() const;

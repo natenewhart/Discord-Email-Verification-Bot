@@ -31,10 +31,26 @@ GuildRegistry::GuildRegistry()
         std::lock_guard<std::mutex> lock(mMapMutex);
         for (const auto& [guildId, guild] : data[ConfigKeys::cGuilds].items())
         {
-            // DEBUG: skip guild ids with underscore in front
+            // DEBUG ONLY: skip guild ids with underscore in front
             if (guildId.empty() || guildId.front() == '_') continue; // "_" prefix marks a disabled/placeholder guild
 
-            mGuildIdToConfigMap.emplace(ConvertJsonId(guildId), ConfigPtrFromJson(guild));
+            try // Try-catch around validateGuild so .at() failures get skipped and not sen to handleExceptions
+            {
+                const dpp::snowflake id = ConvertJsonId(guildId);
+
+                auto isValid = validateGuild(guild, id); // File corruption / hand-edit check
+                if (!isValid)
+                {
+                    std::cerr << "Skipping guild " << guildId << ": " << isValid.error() << std::endl;
+                    continue;
+                }
+
+                mGuildIdToConfigMap.emplace(id, ConfigPtrFromJson(guild));
+            }
+            catch (const std::exception& e)
+            {
+                std::cerr << "Skipping guild " << guildId << ": " << e.what() << std::endl;
+            }
         }
 		mLoadStatus = true;
     }
@@ -84,7 +100,7 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
         file.close();
 
         configJson.at(ConfigKeys::cGuilds).erase(std::to_string(static_cast<uint64_t>(id))); // Remove guild from json
-        if (!WriteToConfigFile(configJson)) return fail(ConfigErrorCode::FileWriteFailure); // Write to disk
+        if (!WriteToConfigFile(configJson)) return fail(ConfigErrorCode::FileWriteFailure);  // Write to disk
 
         std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
         mGuildIdToConfigMap.erase(id); // Remove guild from map

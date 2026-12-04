@@ -295,6 +295,8 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	{
 		results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields](json& guild)
 		{
+			guild.clear();
+
 			setBaseFields(guild);
 			guild[ConfigKeys::cMailer] = json::object(); // Default mailer object
 			guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "console";
@@ -305,6 +307,8 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 		SMTPInput smtp = parseSMTPInput(sub, true);
 		results = mGuildRegistry.CreateConfig(event.command.guild_id, [setBaseFields, &smtp](json& guild)
 		{
+			guild.clear();
+
 			setBaseFields(guild);
 			guild[ConfigKeys::cMailer] = json::object(); // Default mailer object
 			setGuildJsonSMTPMembers(guild, smtp);

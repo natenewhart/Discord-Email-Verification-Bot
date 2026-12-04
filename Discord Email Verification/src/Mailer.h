@@ -23,6 +23,13 @@ namespace Mailer
 		inline constexpr unsigned int cPort = 587;
 		inline constexpr std::string_view cDisplayName = "Mailer";
 	}
+	namespace Limits // Input limits for SMTP settings
+	{
+		inline constexpr int64_t cMaxPasswordLength = 256;
+		inline constexpr int64_t cMaxDisplayNameLength = 64;
+		inline constexpr int64_t cMinPort = 1;
+		inline constexpr int64_t cMaxPort = 65535;
+	}
 	enum class Type
 	{
 		Console,

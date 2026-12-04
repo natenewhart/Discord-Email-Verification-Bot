@@ -125,7 +125,7 @@ namespace
 		SMTPInput input;
 		for (const auto& opt : sub.options) // Iterate over possible sub options
 		{
-			if (opt.name == CommandNames::SMTPOption::cHost)        input.host = std::get<std::string>(opt.value);
+			if      (opt.name == CommandNames::SMTPOption::cHost)        input.host = std::get<std::string>(opt.value);
 			else if (opt.name == CommandNames::SMTPOption::cPort)        input.port = std::get<int64_t>(opt.value);
 			else if (opt.name == CommandNames::SMTPOption::cUsername)    input.username = std::get<std::string>(opt.value);
 			else if (opt.name == CommandNames::SMTPOption::cPassword)    input.password = std::get<std::string>(opt.value);
@@ -140,8 +140,6 @@ namespace
 		return input;
 	}
 }
-
-// TODO: add checker which validates if the SMTPInput struct took valid inputs from the user (early stoppage)
 
 // ---- ----
 
@@ -459,9 +457,14 @@ bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, const Gu
 
 	std::string msg;
 	const auto& err = result.error();
-	std::string errorCode = DescribeConfigErrorCode(err.code);
-	msg = err.detail.empty() ? errorCode : errorCode + " (" + err.detail + ")";
-	msg = failMsg.empty() ? msg : failMsg + " " + msg;
+	if (err.code == GuildRegistry::ConfigErrorCode::GuildInvalidInput && !err.detail.empty())
+		msg = err.detail; // Validation messages are already user facing sentences
+	else
+		msg = err.detail.empty() ? DescribeConfigErrorCode(err.code)
+		: DescribeConfigErrorCode(err.code) + " (" + err.detail + ")";
+
+	if (!failMsg.empty()) msg = failMsg + " " + msg;
+
 
 	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 	return true;
@@ -631,11 +634,6 @@ Mailer::Email VerifierBot::ConstructEmail(std::string to, std::string_view code)
 							 code, Verify::scVerificationLifetime.count());
 	return email;
 }
-
-//GuildRegistry::ConfigPtr VerifierBot::GetGuild(dpp::snowflake id) const
-//{
-//	return mGuildRegistry.Get(id);
-//}
 
 inline std::string joinStrings(const std::vector<std::string>& strings)
 {

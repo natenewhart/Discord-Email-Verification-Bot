@@ -12,7 +12,7 @@
 
 static inline void handleExceptions(); // JSON Exception catching
 static inline std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string failMsg = ""); // std::unexpected failure return helper
-static inline std::expected<void, std::string> validateGuild(json& guild); // Guild Validation helper. Return void on success and error message on failure
+static inline std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId); // Guild Validation helper. Return void on success and error message on failure
 
 GuildRegistry::GuildRegistry()
 	: mLoadStatus(false)
@@ -154,7 +154,7 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
 
         edit(guild); // Call the provided edit function to modify the guild's JSON configuration
 
-        std::expected<void, std::string> guildResults = validateGuild(guild); // Validate guild and clean
+        std::expected<void, std::string> guildResults = validateGuild(guild, id); // Validate all inputted guild json values and clean
         if (!guildResults) return fail(ConfigErrorCode::GuildInvalidInput, std::move(guildResults.error()));
 
         ConfigPtr configPtr = ConfigPtrFromJson(guild); // Construct config object with new json values
@@ -269,19 +269,80 @@ inline std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErr
     return std::unexpected(GuildRegistry::ConfigError{ code, std::move(failMsg) });
 }
 
-inline std::expected<void, std::string> validateGuild(json& guild)
+
+static inline bool isControlChar(unsigned char c)
+{
+    return c < 0x20 || c == 0x7F;
+}
+
+// True if the string contains any ASCII control character (0x00-0x1F, or DEL 0x7F), e.g. \r, \n, \t, \0
+static inline bool hasControlChars(std::string_view str)
+{
+    return std::any_of(str.begin(), str.end(), isControlChar);
+}
+
+static inline bool isValidDisplayName(std::string_view name)
+{
+    if (name.empty() || name.size() > (size_t)Mailer::Limits::cMaxDisplayNameLength) return false;
+    for (unsigned char c : name)
+    {
+        if (isControlChar(c)) return false;
+        if (c == '"' || c == '\\' || c == '<' || c == '>') return false;
+    }
+    return true;
+}
+
+static inline bool isValidVerifiedRole(std::string_view verifiedId, dpp::snowflake guildId)
+{
+    if (verifiedId.empty() || verifiedId.size() > 20) return false;             // uint64 max is 20 digits
+    if (!std::all_of(verifiedId.begin(), verifiedId.end(),
+                     [](unsigned char c) { return c >= '0' && c <= '9'; }))  return false; // digits only
+    if (verifiedId == guildId.str()) return false; // Make sure role doesn't equal @everyone
+    return true;
+}
+
+inline std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId)
 {
     auto& rawDomains = guild.at(ConfigKeys::cAllowedDomains);
-
     auto allowedDomains = Verify::NormalizeAndValidateDomainList(rawDomains.get<std::vector<std::string>>());
     if (!allowedDomains)
-    {
         return std::unexpected(allowedDomains.error());
+
+    rawDomains = std::move(*allowedDomains); // Store the normalized version to json
+
+    const auto verifiedId = guild.at(ConfigKeys::cVerifiedRoleId).get<std::string>();
+    if (!isValidVerifiedRole(verifiedId, guildId))
+        return std::unexpected("The verified role must be a specific role, not @everyone. Pick or create a role like \"Verified\".");
+
+    auto& mailer = guild.at(ConfigKeys::cMailer);
+    const std::string type = mailer.at(ConfigKeys::Mailer::cType).get<std::string>();
+    if (type == "smtp")
+    {
+        // Trim and save to json
+        auto trimField = [](json& obj, std::string_view key)
+        {
+            auto& field = obj.at(std::string(key));
+            field = Verify::TrimString(field.get<std::string>());
+            return field.get<std::string>();
+        };
+        const auto username    = trimField(mailer, ConfigKeys::Mailer::SMTP::cUsername);
+        const auto host        = trimField(mailer, ConfigKeys::Mailer::SMTP::cHost);
+        const auto password    = trimField(mailer, ConfigKeys::Mailer::SMTP::cPassword);
+        const auto displayName = trimField(mailer, ConfigKeys::Mailer::SMTP::cDisplayName);
+
+        // SMTP Checks
+        if (!Verify::IsValidEmailFormat(username)) // Use verify email rule set
+            return std::unexpected("SMTP username '" + username + "' isn't a valid email address. It's used as the From address, e.g. bot@school.edu.");
+
+        if (!Verify::NormalizeAndValidateDomain(host)) // Use verify domain rule set
+            return std::unexpected("SMTP host '" + host + "' isn't a valid hostname. Use just the server name, e.g. smtp.gmail.com (no port, no https://).");
+
+        if (hasControlChars(password) || password.empty())
+            return std::unexpected("SMTP password contains invalid characters (like a line break). Try pasting it again.");
+
+        if (!isValidDisplayName(displayName))
+            return std::unexpected("Display name '" + displayName + "' can't contain quotes, backslashes, < >, or line breaks.");
     }
-
-    // More tests here
-
-    rawDomains = std::move(*allowedDomains); // Store the normalized version
     return {};
 }
 

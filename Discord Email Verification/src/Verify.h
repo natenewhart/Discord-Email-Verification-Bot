@@ -74,6 +74,7 @@ public:
 	static std::expected<std::vector<std::string>, std::string> NormalizeAndValidateDomainList(const std::vector<std::string>& rawDomains);
 	static std::optional<std::string> NormalizeAndValidateDomain(std::string domain);
 	static bool IsValidEmailFormat(std::string_view email); // one '@', valid username, valid domain format; no allowed-list check
+	static std::string TrimString(std::string str);
 
 	// Clean Up
 	bool RemoveUser(tUserId userId); // Remove user return true if user is removed
@@ -88,7 +89,7 @@ private:
 	bool RemoveUserLocked(tUserId userId); // Remove user return true if user is removed [requires mutex lock before]
 	bool RemoveUserFromQueue(tUserId userId); // Move item in queue to the back of the queue
 
-	std::expected<void, SubmissionError> VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email) const;
+	static std::expected<void, SubmissionError> VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email);
 	static bool IsValidUsername(std::string_view username); // Checks if the username is valid based on safety ruleset
 	static bool IsAllowedDomain(const std::vector<std::string>& validDomains, std::string_view domain); // Checks if the inputted domain is on the list of validDomains
 
@@ -101,7 +102,6 @@ private:
 	static std::string ToUpper(std::string str);
 	static std::string ToLower(std::string str); // TODO: make these void and edit the string not copy
 	// TODO: one string parser header library used for both env loader and for verify
-	static std::string TrimString(std::string str);
 
 private:
 	std::unordered_map<tUserId, UserData> mUserIdToVerificationData; // Maps user IDs to their verification data

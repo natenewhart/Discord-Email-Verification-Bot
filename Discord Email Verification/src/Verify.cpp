@@ -152,7 +152,7 @@ bool Verify::IsValidEmailFormat(std::string_view email) // Validate an email bas
 	return IsValidDomain(ToLower(std::string(email.substr(split + 1))));
 }
 
-std::expected<void, Verify::SubmissionError> Verify::VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email) const
+std::expected<void, Verify::SubmissionError> Verify::VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email)
 {
 	if (!IsValidEmailFormat(email))
 		return failSubmit(SubmissionErrorCode::NameError);

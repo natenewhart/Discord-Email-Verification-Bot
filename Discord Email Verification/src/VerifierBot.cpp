@@ -510,31 +510,30 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 		return;
 	}
 
-	std::string verificationCode = "fallback"; // Verification code given by SubmitUser
-	auto results = mVerifier.SubmitUser(guild->domains, userId, userEmail, verificationCode);
-	if (results == Verify::SubmissionResults::Pass)
+	auto codeResults = mVerifier.SubmitUser(guild->domains, userId, userEmail);
+	if (!codeResults)
 	{
-		event.thinking(true);
-
-		Mailer::SendResult emailResult = guild->mailer->Send(ConstructEmail(userEmail, verificationCode));
-
-		if (emailResult.sendStatus == Mailer::SendStatus::Pass)
-		{
-			event.edit_original_response(dpp::message(
-				"Code sent to `" + userEmail + "`. Check your inbox, then run `/confirm <code>`.\n"
-				"Codes expire in 3 minutes. If it doesn't arrive, check the address above for typos and run /verify again."));
-			return;
-		}
-		mVerifier.RemoveUser(userId);
-		mBot.log(dpp::ll_error, "email send failed: " + emailResult.errorMessage);
-
-		std::string msg = (emailResult.sendStatus == Mailer::SendStatus::UserError)
-			? "Couldn't send to `" + userEmail + "` (" + emailResult.errorMessage + "). Check the address and run /verify again."
-			: "Couldn't send the email. Please try again later, or tell a server admin.";
-		event.edit_original_response(dpp::message(msg));
+		ReplyVerifierSubmitFail(event, codeResults.error(), guild->domains);
 		return;
 	}
-	ReplyVerifierSubmitFail(event, results, guild->domains);
+	event.thinking(true);
+
+	Mailer::SendResult emailResult = guild->mailer->Send(ConstructEmail(userEmail, *codeResults));
+
+	if (emailResult.sendStatus == Mailer::SendStatus::Pass)
+	{
+		event.edit_original_response(dpp::message(
+			"Code sent to `" + userEmail + "`. Check your inbox, then run `/confirm <code>`.\n"
+			"Codes expire in 3 minutes. If it doesn't arrive, check the address above for typos and run /verify again."));
+		return;
+	}
+	mVerifier.RemoveUser(userId);
+	mBot.log(dpp::ll_error, "email send failed: " + emailResult.errorMessage);
+
+	std::string msg = (emailResult.sendStatus == Mailer::SendStatus::UserError)
+		? "Couldn't send to `" + userEmail + "` (" + emailResult.errorMessage + "). Check the address and run /verify again."
+		: "Couldn't send the email. Please try again later, or tell a server admin.";
+	event.edit_original_response(dpp::message(msg));
 }
 
 bool VerifierBot::IsVerified(const dpp::guild_member& member, const GuildRegistry::ConfigPtr& guild) const
@@ -543,18 +542,18 @@ bool VerifierBot::IsVerified(const dpp::guild_member& member, const GuildRegistr
 	return std::find(roles.begin(), roles.end(), guild->verifiedRoleId) != roles.end();
 }
 
-void VerifierBot::ReplyVerifierSubmitFail(const dpp::slashcommand_t& event, Verify::SubmissionResults result, const std::vector<std::string>& allowedDomains)
+void VerifierBot::ReplyVerifierSubmitFail(const dpp::slashcommand_t& event, Verify::SubmissionErrorCode result, const std::vector<std::string>& allowedDomains)
 {
 	std::string msg;
 	switch (result)
 	{
-	case Verify::SubmissionResults::DomainError:
+	case Verify::SubmissionErrorCode::DomainError:
 		msg = "Only emails from " + joinStrings(allowedDomains) + " can verify here.";
 		break;
-	case Verify::SubmissionResults::NameError:
+	case Verify::SubmissionErrorCode::NameError:
 		msg = "That doesn't look like a valid email address. Example: you@school.edu";
 		break;
-	case Verify::SubmissionResults::CooldownFailure:
+	case Verify::SubmissionErrorCode::CooldownFailure:
 		msg = "You're doing that too fast. Please wait 20s and try again.";
 		break;
 	default:

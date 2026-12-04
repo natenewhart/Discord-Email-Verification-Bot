@@ -16,14 +16,15 @@
 class Verify
 {
 public:
-	enum class SubmissionResults // Result types for SubmitUser
+	enum class SubmissionErrorCode
 	{
-		Pass, CooldownFailure, DomainError, NameError
+		CooldownFailure, DomainError, NameError
 	};
 	enum class ConfirmationResults // Result types for ConfirmUser
 	{
 		Pass, UserNotFound, WrongCode, TooManyAttempts,
 	};
+	using SubmissionExpected = std::expected<std::string, SubmissionErrorCode>; // Expected value of code returned by SubmitUser method
 private:
 	using tUserId = uint64_t; // Integer type wrapper for user IDs
 	struct UserData
@@ -44,7 +45,7 @@ public:
 	Verify() = default;
 
 	// TODO: clarify this once fineshed
-	SubmissionResults SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email, std::string& outCode); // Store user data and generate code for verification return true if user is not in system. If user is already in system return false and fail
+	SubmissionExpected SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email); // Store user data and generate code for verification return true if user is not in system. If user is already in system return false and fail
 	ConfirmationResults ConfirmUser(tUserId userId, const std::string& code); // Check if the provided code is correct and return true if passed
 	
 	// Getters
@@ -76,7 +77,7 @@ private:
 	bool RemoveUserLocked(tUserId userId); // Remove user return true if user is removed [requires mutex lock before]
 	bool RemoveUserFromQueue(tUserId userId); // Move item in queue to the back of the queue
 
-	SubmissionResults VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const;
+	std::expected<void, SubmissionErrorCode> VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const;
 	static bool IsValidUsername(const std::string& username); // Checks if the username is valid based on safety ruleset
 	static bool IsAllowedDomain(const std::vector<std::string>& validDomains, std::string_view domain); // Checks if the inputted domain is on the list of validDomains
 

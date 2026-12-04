@@ -3,12 +3,17 @@
 #include <print>
 #include <random>
 
-Verify::SubmissionResults Verify::SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email, std::string& outCode)
+static inline std::unexpected<Verify::SubmissionErrorCode> fail(Verify::SubmissionErrorCode code)
+{
+	return std::unexpected(code);
+}
+
+Verify::SubmissionExpected Verify::SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email)
 {
 	// Validate email first
 	email = TrimString(std::move(email));
 	auto emailResults = VerifyEmail(validDomains, email);
-	if (emailResults != SubmissionResults::Pass) return emailResults; // Return error value from email verification
+	if (!emailResults) return fail(emailResults.error()); // Return error value from email verification
 
 	// Lock and remove expired submissions
 	std::lock_guard<std::mutex> lock(mMutex);
@@ -18,14 +23,13 @@ Verify::SubmissionResults Verify::SubmitUser(const std::vector<std::string>& val
 	{
 		auto now = std::chrono::steady_clock::now();
 		if (now - mUserIdToVerificationData[userId].timestamp < scSubmissionCooldown) // Cooldown failure
-			return SubmissionResults::CooldownFailure;
+			return fail(SubmissionErrorCode::CooldownFailure);
 		
 		RemoveUserLocked(userId); // Overwrite user when they double submit
 	}
 
 	AddUserLocked(userId, email);
-	outCode = mUserIdToVerificationData[userId].verificationCode;
-	return SubmissionResults::Pass;
+	return mUserIdToVerificationData[userId].verificationCode; // Return verification code
 }
 
 Verify::ConfirmationResults Verify::ConfirmUser(tUserId userId, const std::string& code)
@@ -129,25 +133,25 @@ bool Verify::RemoveUserFromQueue(tUserId userId)
 	return false;
 }
 
-Verify::SubmissionResults Verify::VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const
+std::expected<void, Verify::SubmissionErrorCode> Verify::VerifyEmail(const std::vector<std::string>& validDomains, const std::string& email) const
 {
 	if (email.empty() || email.size() > scMaxEmailLength)
-		return SubmissionResults::NameError;
+		return fail(SubmissionErrorCode::NameError);
 
 	const size_t split = email.find('@');
 	if (split == std::string::npos || email.find('@', split + 1) != std::string::npos)
-		return SubmissionResults::NameError; // Exactly one '@'
+		return fail(SubmissionErrorCode::NameError); // Exactly one '@'
 
 	if (!IsValidUsername(email.substr(0, split))) // Validate email username characters
-		return SubmissionResults::NameError;
+		return fail(SubmissionErrorCode::NameError);
 
 	std::string domain = email.substr(split + 1);
 	domain = ToLower(domain);
 
 	if (!IsAllowedDomain(validDomains, domain))     // Check if input domain matches with list
-		return SubmissionResults::DomainError; 
+		return fail(SubmissionErrorCode::DomainError);
 
-	return SubmissionResults::Pass;
+	return {};
 }
 
 bool Verify::IsValidUsername(const std::string& username)

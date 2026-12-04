@@ -45,7 +45,7 @@ public:
 	Verify() = default;
 
 	// TODO: clarify this once fineshed
-	SubmissionResult  SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email); // Store user data and generate code for verification return true if user is not in system. If user is already in system return false and fail
+	SubmissionResult SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email); // Store user data and create std::expected verification code; on failure return Result struct with relevant failure information.
 	ConfirmationErrorCode ConfirmUser(tUserId userId, const std::string& code); // Check if the provided code is correct and return true if passed
 	
 	// Getters

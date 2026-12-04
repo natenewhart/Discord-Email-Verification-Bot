@@ -15,7 +15,6 @@ class VerifierBot
 {
 public:
 	VerifierBot();
-	bool GetStatus() const;
 
 	void Start();
 
@@ -65,7 +64,6 @@ private:
 
 private:
 	GuildRegistry mGuildRegistry;
-	bool mStatus; // Disk loading errors
 	dpp::cluster mBot;
 	Verify mVerifier;
 };

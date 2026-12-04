@@ -15,19 +15,13 @@ static constexpr int64_t cMinDomainsInputLength = 3;   // shortest valid domain:
 static constexpr int64_t cMaxDomainsInputLength = 500; // roughly 20 domains
 
 VerifierBot::VerifierBot()
-	: mStatus(mGuildRegistry.GetStatus())
-	, mBot(Env::getVar("BOT_TOKEN"))
+	: mBot(Env::getVar("BOT_TOKEN"))
 {
 	mBot.on_log         (dpp::utility::cout_logger());
 	mBot.on_guild_create([this](const dpp::guild_create_t& event) { OnGuildCreate(event);  });
 	mBot.on_guild_delete([this](const dpp::guild_delete_t& event) { OnGuildDelete(event);  });
 	mBot.on_ready       ([this](const dpp::ready_t& event)        { OnReady(event);        });
 	mBot.on_slashcommand([this](const dpp::slashcommand_t& event) { OnSlashCommand(event); });
-}
-
-bool VerifierBot::GetStatus() const
-{
-	return mStatus;
 }
 
 void VerifierBot::Start()

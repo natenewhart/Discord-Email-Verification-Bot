@@ -54,17 +54,9 @@ private:
 	void AddVerifiedRole(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild);
 
 	// ---------------- Config result replies (used by /setup and /config) ----------------
-	//static std::string DescribeConfigFailure(GuildRegistry::ConfigResult result); // Describe the failure reason of a GuildRegistry::ConfigResult
-	//static bool ReplyIfConfigFailed(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result,   // Event reply if GuildRegistry::ConfigResult isn't Pass
-	//						 const std::string& failMsg = "");
-	//static void ReplyConfigResult(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result,   // Reply with success or failure message based on GuildRegistry::ConfigResult
-	//					   const std::string& successMsg, const std::string& failMsg = "");
-
 	static std::string DescribeConfigErrorCode(GuildRegistry::ConfigErrorCode result); // Describe the failure reason of a GuildRegistry::ConfigResult
 	static void ReplyConfigResult(const dpp::slashcommand_t& event, const GuildRegistry::ConfigResult& result, const std::string& successMsg, const std::string& failMsg = "");
 	static bool ReplyIfConfigFailed(const dpp::slashcommand_t& event, const GuildRegistry::ConfigResult& result, const std::string& failMsg = "");
-		//static void ReplyConfigResult(const dpp::slashcommand_t& event, GuildRegistry::ConfigResult result,   // Reply with success or failure message based on GuildRegistry::ConfigResult
-	//							  const std::string& successMsg, const std::string& failMsg = "");
 
     // ---------------- Shared helpers ----------------
 	static bool RequireAdminReply(const dpp::slashcommand_t& event); // Check if user has admin perms and send reply if not (return false if not admin)

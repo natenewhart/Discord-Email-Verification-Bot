@@ -130,7 +130,7 @@ bool Verify::RemoveUserLocked(tUserId userId)
 {
 	if (!IsSubmittedLocked(userId)) return false;
 
-	RemoveUserFromQueue(userId);
+	RemoveUserFromQueueLocked(userId);
 	mUserIdToVerificationData.erase(userId); // Remove user from pending verification list;
 	return true;
 }
@@ -141,7 +141,7 @@ bool Verify::RemoveUser(tUserId userId)
 	return RemoveUserLocked(userId);
 }
 
-bool Verify::RemoveUserFromQueue(tUserId userId)
+bool Verify::RemoveUserFromQueueLocked(tUserId userId)
 {
 	for (auto it = mTimeQueue.begin(); it != mTimeQueue.end(); it++)
 	{

@@ -87,11 +87,12 @@ private:
 	bool IsSubmittedLocked(tUserId userId); // Has user been submitted but not confirmed [not thread safe]
 	std::string GenerateRandomCode();
 
-	void AddUserLocked(tUserId userId, const std::string& email); // Overwrite and add user [requires mutex lock before]
+	void AddUserLocked(tUserId userId, const std::string& email); // Overwrite and add user
 
-	void RemoveExpiredSubmissionsLocked(); // Remove all users who have been in the system longer than allowed lifetime [requires mutex lock before]
-	bool RemoveUserLocked(tUserId userId); // Remove user return true if user is removed [requires mutex lock before]
-	bool RemoveUserFromQueue(tUserId userId); // Move item in queue to the back of the queue
+	void RemoveExpiredSubmissionsLocked(); // Remove all users who have been in the system longer than allowed lifetime 
+	
+	bool RemoveUserLocked(tUserId userId);          // Remove user return true if user is removed
+	bool RemoveUserFromQueueLocked(tUserId userId); // Remove user from queue
 
 	static std::expected<void, SubmissionError> VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email);
 	static bool IsValidUsername(std::string_view username); // Checks if the username is valid based on safety ruleset

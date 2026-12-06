@@ -312,7 +312,7 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	if (ReplyIfConfigFailed(event, results)) return;
 
 	const auto& guildPtr = *results; // Most recently updated configPtr
-	std::string msg = "**Set up with " + std::move(Mailer::TypeToString(guildPtr->mailerType)) + " mode.**\n"
+	std::string msg = "**Set up with " + std::move(guildPtr->mailer->GetTypeStr()) + " mode.**\n"
 		+ "Verified role: <@&" + guildPtr->verifiedRoleId.str() + ">\n"
 		+ "Allowed domains: " + StringUtils::joinStrings(guildPtr->domains)
 		+ mailerDetails;
@@ -373,7 +373,7 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 			return;
 		}
 		// Early return if user is already in console mode
-		if (guildPtr->mailerType == Mailer::Type::Console) { event.reply(dpp::message("Email mode is already **console**. Nothing changed.").set_flags(dpp::m_ephemeral)); return; }
+		if (guildPtr->mailer->GetType() == Mailer::Type::Console) { event.reply(dpp::message("Email mode is already **console**. Nothing changed.").set_flags(dpp::m_ephemeral)); return; }
 
 		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [](json& guild)
 		{
@@ -384,7 +384,7 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 	}
 	else if (type == CommandNames::Config::Email::cSMTP)
 	{
-		const bool switchingToSMTP = guildPtr->mailerType != Mailer::Type::SMTP; // Check if user is switching from one mailer type to smtp type
+		const bool switchingToSMTP = guildPtr->mailer->GetType() != Mailer::Type::SMTP; // Check if user is switching from one mailer type to smtp type
 		SMTPInput smtp = parseSMTPInput(sub, switchingToSMTP);                   // Parse raw discord input into smtp struct
 
 		// Early return if SMTP is selected but no config fields are changed
@@ -421,7 +421,7 @@ void VerifierBot::HandleConfigShow(const dpp::slashcommand_t& event, const Guild
 	std::string settings = "**Current settings**\n";
 	settings += "Verified role: <@&" + std::to_string(static_cast<uint64_t>(guildPtr->verifiedRoleId)) + ">\n";
 	settings += "Allowed domains: "  + StringUtils::joinStrings(guildPtr->domains) + "\n";
-	settings += "Email mode: "       + std::move(Mailer::TypeToString(guildPtr->mailerType));
+	settings += "Email mode: "       + std::move(std::move(guildPtr->mailer->GetTypeStr()));
 
 	event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
 }

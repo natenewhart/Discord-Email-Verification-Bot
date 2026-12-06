@@ -180,8 +180,7 @@ GuildRegistry::ConfigPtr GuildRegistry::ConfigPtrFromJson(const json& guild)
     {
         guild.at(ConfigKeys::cAllowedDomains).get<std::vector<std::string>>(),
         AllocateMailer(guild, mailerType),
-        ConvertJsonId(guild.at(ConfigKeys::cVerifiedRoleId)),
-        mailerType
+        ConvertJsonId(guild.at(ConfigKeys::cVerifiedRoleId))
     });
 }
 

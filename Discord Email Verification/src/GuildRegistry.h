@@ -22,7 +22,6 @@ public:
 		std::vector<std::string> domains;              // Valid email domains
 		std::unique_ptr<const Mailer::IMailer> mailer; // Mailer object stored
 		dpp::snowflake verifiedRoleId;
-		Mailer::Type mailerType;                       // SMTP, Console, etc
 	};
 	using ConfigPtr = std::shared_ptr<const Config>; // Point to const Config immutable read access
 	enum class ConfigErrorCode // Types of errors returned from EditConfig

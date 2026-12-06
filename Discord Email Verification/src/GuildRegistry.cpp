@@ -12,7 +12,7 @@
 #include "EnvLoader.h"
 #include "StringUtils.h"
 
-static std::expected<json, GuildRegistry::ConfigError> readConfigJson(); // Helper to read from file and save to json object with exception handling
+static std::optional<json> readConfigJson(); // Helper to read from file and save to json object with exception handling
 static std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
 
 static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::snowflake guildId); // Guild Validation helper. Return void on success and error message on failure
@@ -26,7 +26,7 @@ GuildRegistry::GuildRegistry()
     auto& configJson = *configResult;
     for (const auto& [guildId, guild] : configJson.at(ConfigKeys::cGuilds).items())
     {
-        // DEBUG ONLY: skip guild ids with underscore in front
+        // DEBUG: (remove upon release) skip guild ids with underscore in front
         if (guildId.empty() || guildId.front() == '_') continue; // "_" prefix marks a disabled/placeholder guild
 
         try // Try-catch around validateGuild so .at() failures get skipped and not thrown out of constructor
@@ -100,7 +100,7 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
     try
     {
         auto configResult = readConfigJson();
-        if (!configResult) return std::unexpected(configResult.error());
+        if (!configResult) return fail(ConfigErrorCode::Exception, "Failed to load config file from disk");
         auto& configJson = *configResult;
 
         configJson.at(ConfigKeys::cGuilds).erase(std::to_string(static_cast<uint64_t>(id))); // Remove guild from json
@@ -144,7 +144,7 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
     try
     {
         auto configResult = readConfigJson();
-        if (!configResult) return std::unexpected(configResult.error());
+        if (!configResult) return fail(ConfigErrorCode::Exception, "Failed to load config file from disk");
         auto& configJson = *configResult;
 
         auto& guild = configJson[ConfigKeys::cGuilds][std::to_string(static_cast<uint64_t>(id))];
@@ -231,11 +231,14 @@ bool GuildRegistry::WriteToConfigFile(const json& configJson) const
 // 
 // ===============================================================
 
-static std::expected<json, GuildRegistry::ConfigError> readConfigJson() // May throw on bad JSON; mandatory that you call inside a try
+// This function is meant to open your config file, check if file read worked, and then parse to json and return
+// This must be ran in a try catch block because both getVar() and json::parse() can throw exceptions
+// The optionality of this function only indicates if the file opening failed. It does not indicate if the environment variables or json parsing threw an exception
+static std::optional<json> readConfigJson()
 {
     std::ifstream file(Env::getVar("CONFIG_FILE"));
     if (!file.is_open())
-        return fail(GuildRegistry::ConfigErrorCode::FileReadFailure, "could not open config file");
+        return std::nullopt;
     return json::parse(file);
 }
 

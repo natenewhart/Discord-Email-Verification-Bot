@@ -113,8 +113,7 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
     }
     catch (...)
     {
-        std::string errorMessage = Exceptions::describe();
-        return fail(ConfigErrorCode::JsonException, errorMessage);
+        return fail(ConfigErrorCode::JsonException, Exceptions::describe());
     }
 }
 

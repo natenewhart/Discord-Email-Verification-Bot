@@ -36,7 +36,7 @@ namespace Mailer
 			if (name == type)
 				return value;
 		}
-		throw std::invalid_argument("Unknown mailer type: " + std::string(type));
+		throw std::invalid_argument("Mailer::StringToType: unknown mailer type '" + std::string(type) + "'");
 	}
 	std::string TypeToString(Type type)
 	{
@@ -44,7 +44,7 @@ namespace Mailer
 		{
 			if (value == type) return std::string(name);
 		}
-		throw std::invalid_argument("Unknown mailer type");
+		throw std::invalid_argument("Mailer::TypeToString: no name for mailer type " + std::to_string(static_cast<int>(type)));
 	}
 
     // ------------------------------ Console Mailer ------------------------------

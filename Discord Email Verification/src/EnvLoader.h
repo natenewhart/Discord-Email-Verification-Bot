@@ -14,7 +14,7 @@ namespace Env
 	inline bool load(const std::string& filename = ".env"); // Load environment variables from a .env file
 	inline std::string getVar(const std::string& name, const std::string& fallback); // Get an environment variable, return fallback if it doesn't exist
 	inline std::string getVar(const std::string& name); // Get an environment variable, throw if it doesn't exist
-	inline bool hasVar(const char* name); // Check if an environment variable exists
+	inline bool hasVar(const std::string& name); // Check if an environment variable exists
 
 	namespace detail
 	{
@@ -56,7 +56,6 @@ inline bool Env::load(const std::string& filename)
 	file.close();
 	return true;
 }
-
 inline std::string Env::getVar(const std::string& name, const std::string& fallback)
 {
 	std::string value;
@@ -66,7 +65,6 @@ inline std::string Env::getVar(const std::string& name, const std::string& fallb
 	}
 	return value;
 }
-
 inline std::string Env::getVar(const std::string& name)
 {
 	std::string value;
@@ -75,10 +73,10 @@ inline std::string Env::getVar(const std::string& name)
 
 	return value;
 }
-inline bool Env::hasVar(const char* name)
+inline bool Env::hasVar(const std::string& name)
 {
 	std::string _;
-	return detail::tryGetVar(name, _);
+	return detail::tryGetVar(name.c_str(), _);
 }
 
 // ------------------- Detail Functions -------------------

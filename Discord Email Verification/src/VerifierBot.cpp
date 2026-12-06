@@ -215,7 +215,8 @@ void VerifierBot::OnSlashCommand(const dpp::slashcommand_t& event)
 	if (name == CommandNames::cHelp)   { HandleHelp   (event); return; }
 
 	// Everything below requires server that has been set up
-	GuildRegistry::ConfigPtr guild = mGuildRegistry.Find(event.command.guild_id);
+	GuildRegistry::ConfigPtr guild = mGuildRegistry.Find(event.command.guild_id); // Check guild existance and save current state at start of slash command
+	                                                                              // Slash commands assume no map updates occur during there duration and will use this depricated ptr if an update occurs during
 	if (!guild)
 	{
 		event.reply(dpp::message("This server isn't set up yet. An admin needs to run /setup.").set_flags(dpp::m_ephemeral));
@@ -420,13 +421,9 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 void VerifierBot::HandleConfigShow(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guildPtr)
 {
 	std::string settings = "**Current settings**\n";
-	settings += "Verified role: " + (guildPtr->verifiedRoleId.empty()
-									 ? std::string("not set")
-									 : "<@&" + std::to_string(static_cast<uint64_t>(guildPtr->verifiedRoleId)) + ">") + "\n";
-	settings += "Allowed domains: " + (guildPtr->domains.empty()
-									   ? std::string("none")
-									   : StringUtils::joinStrings(guildPtr->domains)) + "\n";
-	settings += "Email mode: " + Mailer::TypeToString(guildPtr->mailerType);
+	settings += "Verified role: <@&" + std::to_string(static_cast<uint64_t>(guildPtr->verifiedRoleId)) + ">\n";
+	settings += "Allowed domains: "  + StringUtils::joinStrings(guildPtr->domains) + "\n";
+	settings += "Email mode: "       + Mailer::TypeToString(guildPtr->mailerType);
 
 	event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
 }

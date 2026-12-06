@@ -22,10 +22,6 @@ namespace Mailer
 {
     // ------------------------------ General ------------------------------
 
-	// IMailer children type names. This is source of truth for all files using mailer
-	inline constexpr std::string_view cConsole = "console";
-	inline constexpr std::string_view cSMTP    = "smtp";
-
 	namespace // Anonymous namespace
 	{
 		constexpr std::array scStringToMailerType = // Static array maps "string" -> "Mailer::Type"

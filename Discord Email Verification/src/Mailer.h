@@ -30,11 +30,16 @@ namespace Mailer
 		inline constexpr int64_t cMinPort = 1;
 		inline constexpr int64_t cMaxPort = 65535;
 	}
-	enum class Type
+
+	// IMailer children type names. This is source of truth for all files using mailer
+	enum class Type // Enumerate to express IMailer children types
 	{
 		Console,
 		SMTP
 	};
+	inline constexpr std::string_view cConsole = "console";
+	inline constexpr std::string_view cSMTP    = "smtp";
+
 	Type StringToType(std::string_view type); // Convert mailer type string to type [EX: "smtp" -> Type::SMTP]
 	std::string TypeToString(Type type);
 

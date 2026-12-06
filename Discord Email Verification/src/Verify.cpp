@@ -7,20 +7,19 @@
 #include "StringUtils.h"
 
 //  --------------- std::unexpected return helper functions ---------------
-static inline std::unexpected<Verify::SubmissionError> failSubmit(Verify::SubmissionError error)
+static std::unexpected<Verify::SubmissionError> failSubmit(Verify::SubmissionError error)
 {
 	return std::unexpected<Verify::SubmissionError>(error);
 }
-static inline std::unexpected<Verify::SubmissionError> failSubmit(Verify::SubmissionErrorCode code)
+static std::unexpected<Verify::SubmissionError> failSubmit(Verify::SubmissionErrorCode code)
 {
 	return std::unexpected<Verify::SubmissionError>({code});
 }
-
-static inline std::unexpected<Verify::ConfirmationError> failConfirm(Verify::ConfirmationErrorCode code)
+static std::unexpected<Verify::ConfirmationError> failConfirm(Verify::ConfirmationErrorCode code)
 {
 	return std::unexpected<Verify::ConfirmationError>({ code });
 }
-static inline std::unexpected<Verify::ConfirmationError> failConfirm(Verify::ConfirmationError error)
+static std::unexpected<Verify::ConfirmationError> failConfirm(Verify::ConfirmationError error)
 {
 	return std::unexpected<Verify::ConfirmationError>(error);
 }

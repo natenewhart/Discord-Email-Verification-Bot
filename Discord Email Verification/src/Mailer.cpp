@@ -12,11 +12,11 @@
 #include <smtpclient/socketerrors.h>
 #include <smtpclient/sslerrors.h>
 
-static inline std::unexpected<Mailer::SendError> sendFail(Mailer::SendErrorCode code, std::string message = "")
+static std::unexpected<Mailer::SendError> sendFail(Mailer::SendErrorCode code, std::string message = "")
 {
 	return std::unexpected(Mailer::SendError{ code, std::move(message) });
 }
-static inline std::optional<Mailer::SendError> describeSmtpError(int error, const std::string& libraryMsg); // Return the error status object optionally, don't return if there is no error
+static std::optional<Mailer::SendError> describeSmtpError(int error, const std::string& libraryMsg); // Return the error status object optionally, don't return if there is no error
 
 namespace Mailer
 {
@@ -130,7 +130,7 @@ namespace Mailer
 }
 
 // Maps an SMTP library error to a SendError. SendError detail used for server side debugging, should be only viewed by server managers. nullopt means no error.
-inline std::optional<Mailer::SendError> describeSmtpError(int error, const std::string& libraryMsg)
+static std::optional<Mailer::SendError> describeSmtpError(int error, const std::string& libraryMsg)
 {
 	using Mailer::SendErrorCode;
 	if (error == 0) return std::nullopt; // No Error Case

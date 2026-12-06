@@ -11,11 +11,11 @@
 #include "EnvLoader.h"
 #include "StringUtils.h"
 
-static inline std::string handleExceptions(); // JSON Exception catching
-static inline std::expected<json, GuildRegistry::ConfigError> readConfigJson(); // Helper to read from file and save to json object with exception handling
-static inline std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
+static std::string handleExceptions(); // JSON Exception catching
+static std::expected<json, GuildRegistry::ConfigError> readConfigJson(); // Helper to read from file and save to json object with exception handling
+static std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
 
-static inline std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId); // Guild Validation helper. Return void on success and error message on failure
+static std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId); // Guild Validation helper. Return void on success and error message on failure
 
 GuildRegistry::GuildRegistry()
 {
@@ -91,7 +91,7 @@ std::unordered_map<dpp::snowflake, GuildRegistry::ConfigPtr> GuildRegistry::GetA
     return mGuildIdToConfigMap;
 }
 
-static inline std::expected<std::ifstream, GuildRegistry::ConfigError> fileReadAndCheck()
+static std::expected<std::ifstream, GuildRegistry::ConfigError> fileReadAndCheck()
 {
     std::ifstream file(Env::getVar("CONFIG_FILE"));
     if (!file.is_open())
@@ -243,7 +243,7 @@ bool GuildRegistry::WriteToConfigFile(const json& configJson) const
 // 
 // ===============================================================
 
-static inline std::string handleExceptions() // Must be called from inside a catch block. Logs and returns a description
+static std::string handleExceptions() // Must be called from inside a catch block. Logs and returns a description
 {
     std::string msg;
     try { throw; }
@@ -257,7 +257,7 @@ static inline std::string handleExceptions() // Must be called from inside a cat
     return msg;
 }
 
-static inline std::expected<json, GuildRegistry::ConfigError> readConfigJson() // May throw on bad JSON; mandatory that you call inside a try
+static std::expected<json, GuildRegistry::ConfigError> readConfigJson() // May throw on bad JSON; mandatory that you call inside a try
 {
     std::ifstream file(Env::getVar("CONFIG_FILE"));
     if (!file.is_open())
@@ -265,25 +265,25 @@ static inline std::expected<json, GuildRegistry::ConfigError> readConfigJson() /
     return json::parse(file);
 }
 
-inline std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string failMsg)
+static std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string failMsg)
 {
     return std::unexpected(GuildRegistry::ConfigError{ code, std::move(failMsg) });
 }
 
 // ----------------------- validateGuild definition and Helpers -----------------------
 
-static inline bool isControlChar(unsigned char c)
+static bool isControlChar(unsigned char c)
 {
     return c < 0x20 || c == 0x7F;
 }
 
 // True if the string contains any ASCII control character (0x00-0x1F, or DEL 0x7F), e.g. \r, \n, \t, \0
-static inline bool hasControlChars(std::string_view str)
+static bool hasControlChars(std::string_view str)
 {
     return std::any_of(str.begin(), str.end(), isControlChar);
 }
 
-static inline bool isValidDisplayName(std::string_view name)
+static bool isValidDisplayName(std::string_view name)
 {
     if (name.empty() || name.size() > (size_t)Mailer::Limits::cMaxDisplayNameLength) return false;
     for (unsigned char c : name)
@@ -294,7 +294,7 @@ static inline bool isValidDisplayName(std::string_view name)
     return true;
 }
 
-static inline bool isValidVerifiedRole(std::string_view verifiedId, dpp::snowflake guildId)
+static bool isValidVerifiedRole(std::string_view verifiedId, dpp::snowflake guildId)
 {
     if (verifiedId.empty() || verifiedId.size() > 20) return false;             // uint64 max is 20 digits
     if (!std::all_of(verifiedId.begin(), verifiedId.end(),
@@ -303,7 +303,7 @@ static inline bool isValidVerifiedRole(std::string_view verifiedId, dpp::snowfla
     return true;
 }
 
-static inline std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId)
+static std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId)
 {
     auto& rawDomains = guild.at(ConfigKeys::cAllowedDomains);
     auto allowedDomains = Verify::NormalizeAndValidateDomainList(rawDomains.get<std::vector<std::string>>());

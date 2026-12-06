@@ -126,7 +126,7 @@ static SMTPInput parseSMTPInput(const dpp::command_data_option& sub, bool useDef
 	}
 	return input;
 }
-static inline void setGuildJsonSMTPMembers(json& guild, const SMTPInput& smtp)
+static void setGuildJsonSMTPMembers(json& guild, const SMTPInput& smtp)
 {
 	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "smtp";
 

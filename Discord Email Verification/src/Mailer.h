@@ -1,5 +1,6 @@
 // Nate Newhart - Mailer.h
-// Virtual email sending parent 
+// Virtual email sending object IMailer along with IMailer::SMTP and IMailer::Console
+// Parent object can be configured with any child type to send emails
 
 #pragma once
 

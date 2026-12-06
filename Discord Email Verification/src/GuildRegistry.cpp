@@ -23,15 +23,20 @@ GuildRegistry::GuildRegistry()
     if (!configResult)
         throw std::runtime_error("Failed to load config file from disk");
 
-    // TODO: address json files with no "guilds" object present
+    auto& configJson    = *configResult;
+    const auto original =  configJson; // Copy of original json object before changes
 
-    auto& configJson = *configResult;
-    const auto original = configJson; // Copy of original json object before changes
+    if (!configJson.is_object())   // Overwrite bad json data covers null (empty file), arrays, strings, numbers
+        configJson = nlohmann::json::object();
+
+    if (!configJson.contains(ConfigKeys::cGuilds) || !configJson.at(ConfigKeys::cGuilds).is_object())
+    {
+        configJson[ConfigKeys::cGuilds] = nlohmann::json::object();
+        std::cerr << std::format("Config key '{}' missing or not an object; resetting to empty\n",
+                                 ConfigKeys::cGuilds);
+    }
     for (auto& [guildId, guild] : configJson.at(ConfigKeys::cGuilds).items())
     {
-        // DEBUG: (remove upon release) skip guild ids with underscore in front
-        if (guildId.empty() || guildId.front() == '_') continue; // "_" prefix marks a disabled/placeholder guild
-
         try // Try-catch around validateAndCleanGuild so .at() failures get skipped and not thrown out of constructor
         {
             const dpp::snowflake id = ConvertJsonId(guildId);
@@ -40,6 +45,11 @@ GuildRegistry::GuildRegistry()
             if (!isValid) // validation check [i.e. is the json data biding by my guild json field rules]
             {
                 std::cerr << "Skipping guild " << guildId << " (invalid settings): " << isValid.error() << std::endl;
+                continue;
+            }
+            if (guildId.front() == '_')
+            {
+                std::cerr << "Skipping guild " << guildId << " (guilds with '_' prefix skipped): " << std::endl;
                 continue;
             }
 

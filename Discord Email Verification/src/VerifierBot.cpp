@@ -128,7 +128,7 @@ static SMTPInput parseSMTPInput(const dpp::command_data_option& sub, bool useDef
 }
 static void setGuildJsonSMTPMembers(json& guild, const SMTPInput& smtp)
 {
-	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "smtp";
+	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = Mailer::cSMTP;
 
 	if (smtp.host)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cHost] = *smtp.host;
 	if (smtp.port)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPort] = std::to_string(*smtp.port);
@@ -285,7 +285,7 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 
 			setBaseFields(guild);
 			guild[ConfigKeys::cMailer] = json::object(); // Default mailer object
-			guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "console";
+			guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = Mailer::cConsole;
 		});
 	}
 	else if (sub.name == CommandNames::Setup::cSmtp)
@@ -312,7 +312,7 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	if (ReplyIfConfigFailed(event, results)) return;
 
 	const auto& guildPtr = *results; // Most recently updated configPtr
-	std::string msg = "**Set up with " + Mailer::TypeToString(guildPtr->mailerType) + " mode.**\n"
+	std::string msg = "**Set up with " + std::move(Mailer::TypeToString(guildPtr->mailerType)) + " mode.**\n"
 		+ "Verified role: <@&" + guildPtr->verifiedRoleId.str() + ">\n"
 		+ "Allowed domains: " + StringUtils::joinStrings(guildPtr->domains)
 		+ mailerDetails;
@@ -375,7 +375,11 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 		// Early return if user is already in console mode
 		if (guildPtr->mailerType == Mailer::Type::Console) { event.reply(dpp::message("Email mode is already **console**. Nothing changed.").set_flags(dpp::m_ephemeral)); return; }
 
-		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [](json& guild) { guild[ConfigKeys::cMailer].clear(); guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "console"; });
+		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [](json& guild)
+		{
+			guild.at(ConfigKeys::cMailer).clear();
+			guild.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::cType) = Mailer::cConsole;
+		});
 		ReplyConfigResult(event, results, "Email mode set to **console**. Verification codes will be printed to the bot's console instead of emailed (testing only).");
 	}
 	else if (type == CommandNames::Config::Email::cSMTP)
@@ -417,7 +421,7 @@ void VerifierBot::HandleConfigShow(const dpp::slashcommand_t& event, const Guild
 	std::string settings = "**Current settings**\n";
 	settings += "Verified role: <@&" + std::to_string(static_cast<uint64_t>(guildPtr->verifiedRoleId)) + ">\n";
 	settings += "Allowed domains: "  + StringUtils::joinStrings(guildPtr->domains) + "\n";
-	settings += "Email mode: "       + Mailer::TypeToString(guildPtr->mailerType);
+	settings += "Email mode: "       + std::move(Mailer::TypeToString(guildPtr->mailerType));
 
 	event.reply(dpp::message(settings).set_flags(dpp::m_ephemeral));
 }

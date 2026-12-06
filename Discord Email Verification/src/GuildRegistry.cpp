@@ -319,13 +319,13 @@ static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::
 
     auto& mailer = guild.at(ConfigKeys::cMailer);
     const auto type = trimField(mailer, ConfigKeys::Mailer::cType);
-    if (type == "smtp")
+    if (type == Mailer::cSMTP)
     {
         const auto username    = trimField(mailer, ConfigKeys::Mailer::SMTP::cUsername);
         const auto host        = trimField(mailer, ConfigKeys::Mailer::SMTP::cHost);
         const auto password    = mailer.at(ConfigKeys::Mailer::SMTP::cPassword).get<std::string>(); // Don't trim password (leading and trailing white space leads to password failure
         const auto displayName = trimField(mailer, ConfigKeys::Mailer::SMTP::cDisplayName);
-
+        
         // SMTP Checks
         if (!Verify::IsValidEmailFormat(username)) // Use verify email rule set
             return std::unexpected("SMTP username '" + username + "' isn't a valid email address. It's used as the From address, e.g. bot@school.edu.");
@@ -339,7 +339,7 @@ static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::
         if (!isValidDisplayName(displayName))
             return std::unexpected("Display name '" + displayName + "' can't contain quotes, backslashes, < >, or line breaks.");
     }
-    else if (type != "console")
+    else if (type != Mailer::cConsole)
         return std::unexpected("Unknown mailer type '" + type + "'. Use smtp or console.");
 
     return {};

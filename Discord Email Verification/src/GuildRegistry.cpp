@@ -23,7 +23,10 @@ GuildRegistry::GuildRegistry()
     if (!configResult)
         throw std::runtime_error("Failed to load config file from disk");
 
+    // TODO: address json files with no "guilds" object present
+
     auto& configJson = *configResult;
+    const auto original = configJson; // Copy of original json object before changes
     for (auto& [guildId, guild] : configJson.at(ConfigKeys::cGuilds).items())
     {
         // DEBUG: (remove upon release) skip guild ids with underscore in front
@@ -47,6 +50,8 @@ GuildRegistry::GuildRegistry()
             std::cerr << "Skipping guild " << guildId << " (bad guild entry): " << Exceptions::describe() << std::endl;
         }
     }
+    if (configJson != original && !WriteToConfigFile(configJson)) // Write all updated guild changes back disk
+        std::cerr << "Warning: couldn't save cleaned config to disk" << std::endl;
 }
 
 // --------------------------- Public Members ---------------------------
@@ -170,7 +175,7 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
 GuildRegistry::ConfigPtr GuildRegistry::ConfigPtrFromJson(const json& guild)
 {
     auto mailerType = Mailer::StringToType(guild.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::cType).get<std::string>());
-
+    
     return std::make_shared<const Config>(Config
     {
         guild.at(ConfigKeys::cAllowedDomains).get<std::vector<std::string>>(),
@@ -210,6 +215,8 @@ dpp::snowflake GuildRegistry::ConvertJsonId(const json& jsonItem) const
 
 bool GuildRegistry::WriteToConfigFile(const json& configJson) const 
 {
+    // TODO: write then swap with copy to avoid overwrite issues
+
     // Lock jsonMutex before calling this function
     std::string fileStr = configJson.dump(4) + '\n'; // Convert JSON data to string
 
@@ -260,6 +267,24 @@ static bool hasControlChars(std::string_view str)
     return std::any_of(str.begin(), str.end(), isControlChar);
 }
 
+static bool isValidVerifiedRole(std::string_view verifiedId, dpp::snowflake guildId)
+{
+    if (verifiedId.empty() || verifiedId.size() > 20) return false;             // uint64 max is 20 digits
+    if (!std::all_of(verifiedId.begin(), verifiedId.end(),
+                     [](unsigned char c) { return c >= '0' && c <= '9'; }))  return false; // digits only
+    if (verifiedId == guildId.str()) return false; // Make sure role doesn't equal @everyone
+    return true;
+}
+
+static bool isValidPassword(std::string_view password)
+{
+    if (password.empty()) return false;
+    if (hasControlChars(password)) return false;
+    if (password.front() == ' ' || password.back() == ' ') return false; // No leading trailing whitespace
+
+    return true;
+}
+
 static bool isValidDisplayName(std::string_view name)
 {
     if (name.empty() || name.size() > (size_t)Mailer::Limits::cMaxDisplayNameLength) return false;
@@ -268,15 +293,6 @@ static bool isValidDisplayName(std::string_view name)
         if (isControlChar(c)) return false;
         if (c == '"' || c == '\\' || c == '<' || c == '>') return false;
     }
-    return true;
-}
-
-static bool isValidVerifiedRole(std::string_view verifiedId, dpp::snowflake guildId)
-{
-    if (verifiedId.empty() || verifiedId.size() > 20) return false;             // uint64 max is 20 digits
-    if (!std::all_of(verifiedId.begin(), verifiedId.end(),
-                     [](unsigned char c) { return c >= '0' && c <= '9'; }))  return false; // digits only
-    if (verifiedId == guildId.str()) return false; // Make sure role doesn't equal @everyone
     return true;
 }
 
@@ -289,24 +305,25 @@ static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::
 
     rawDomains = std::move(*allowedDomains); // Store the normalized version to json
 
-    const auto verifiedId = guild.at(ConfigKeys::cVerifiedRoleId).get<std::string>();
+    // Trim and save to json and return copy of string
+    auto trimField = [](json& obj, std::string_view key)
+    {
+        auto& field = obj.at(std::string(key));
+        field = StringUtils::trimString(field.get<std::string>());
+        return field.get<std::string>();
+    };
+
+    const auto verifiedId = trimField(guild, ConfigKeys::cVerifiedRoleId);
     if (!isValidVerifiedRole(verifiedId, guildId))
         return std::unexpected("The verified role must be a specific role, not @everyone. Pick or create a role like \"Verified\".");
 
     auto& mailer = guild.at(ConfigKeys::cMailer);
-    const std::string type = mailer.at(ConfigKeys::Mailer::cType).get<std::string>();
+    const auto type = trimField(mailer, ConfigKeys::Mailer::cType);
     if (type == "smtp")
     {
-        // Trim and save to json
-        auto trimField = [](json& obj, std::string_view key)
-        {
-            auto& field = obj.at(std::string(key));
-            field = StringUtils::trimString(field.get<std::string>());
-            return field.get<std::string>();
-        };
         const auto username    = trimField(mailer, ConfigKeys::Mailer::SMTP::cUsername);
         const auto host        = trimField(mailer, ConfigKeys::Mailer::SMTP::cHost);
-        const auto password    = trimField(mailer, ConfigKeys::Mailer::SMTP::cPassword);
+        const auto password    = mailer.at(ConfigKeys::Mailer::SMTP::cPassword).get<std::string>(); // Don't trim password (leading and trailing white space leads to password failure
         const auto displayName = trimField(mailer, ConfigKeys::Mailer::SMTP::cDisplayName);
 
         // SMTP Checks
@@ -316,12 +333,15 @@ static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::
         if (!Verify::NormalizeAndValidateDomain(host)) // Use verify domain rule set
             return std::unexpected("SMTP host '" + host + "' isn't a valid hostname. Use just the server name, e.g. smtp.gmail.com (no port, no https://).");
 
-        if (hasControlChars(password) || password.empty())
-            return std::unexpected("SMTP password contains invalid characters (like a line break). Try pasting it again.");
+        if (!isValidPassword(password))
+            return std::unexpected("SMTP password can't be empty, start or end with a space, or contain line breaks. Try pasting it again.");
 
         if (!isValidDisplayName(displayName))
             return std::unexpected("Display name '" + displayName + "' can't contain quotes, backslashes, < >, or line breaks.");
     }
+    else if (type != "console")
+        return std::unexpected("Unknown mailer type '" + type + "'. Use smtp or console.");
+
     return {};
 }
 

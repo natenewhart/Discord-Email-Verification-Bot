@@ -39,11 +39,11 @@ namespace Mailer
 		}
 		throw std::invalid_argument("Mailer::StringToType: unknown mailer type '" + std::string(type) + "'");
 	}
-	std::string TypeToString(Type type)
+	std::string_view TypeToString(Type type)
 	{
 		for (const auto& [name, value] : scStringToMailerType)
 		{
-			if (value == type) return std::string(name);
+			if (value == type) return name;
 		}
 		throw std::invalid_argument("Mailer::TypeToString: no name for mailer type " + std::to_string(static_cast<int>(type)));
 	}

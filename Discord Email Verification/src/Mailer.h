@@ -3,11 +3,7 @@
 
 // TODO
 /*
-* Make IMailer as the parent mailer class as purely virtual
-* 
-* Make mailer children classes which mail using different methods, one being the console and one using gmail, etc
-* 
-* Consider wrapper namespace so that all structs and enum classes sit under namespace
+* Make GetType() virtual function which returns type enum and GetTypeStr() which converts to a string automatically
 */
 
 #pragma once
@@ -41,7 +37,7 @@ namespace Mailer
 	inline constexpr std::string_view cSMTP    = "smtp";
 
 	Type StringToType(std::string_view type); // Convert mailer type string to type [EX: "smtp" -> Type::SMTP]
-	std::string TypeToString(Type type);
+	std::string_view TypeToString(Type type);
 
 	struct Email
 	{
@@ -67,6 +63,9 @@ namespace Mailer
 	public:
 		IMailer() = default;
 		virtual ~IMailer() = default;
+
+		virtual Type GetType() const = 0;
+		std::string_view GetTypeStr() const { return TypeToString(GetType()); }
 
 		virtual SendResult Send(const Email& message) const = 0; // Send email virtual
 	}; 

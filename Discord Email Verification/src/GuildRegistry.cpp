@@ -29,7 +29,7 @@ GuildRegistry::GuildRegistry()
         // DEBUG: (remove upon release) skip guild ids with underscore in front
         if (guildId.empty() || guildId.front() == '_') continue; // "_" prefix marks a disabled/placeholder guild
 
-        try // Try-catch around validateGuild so .at() failures get skipped and not thrown out of constructor
+        try // Try-catch around validateAndCleanGuild so .at() failures get skipped and not thrown out of constructor
         {
             const dpp::snowflake id = ConvertJsonId(guildId);
 
@@ -44,7 +44,7 @@ GuildRegistry::GuildRegistry()
         }
         catch (...) // [error checking, indicative of corrupted json file structure (bad .at(), json throws, etc)]
         {
-            std::cerr << "Skipping guild " << guildId << " (malformed JSON): " << Exceptions::describe() << std::endl;
+            std::cerr << "Skipping guild " << guildId << " (bad guild entry): " << Exceptions::describe() << std::endl;
         }
     }
 }

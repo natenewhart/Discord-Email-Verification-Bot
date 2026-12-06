@@ -74,6 +74,8 @@ namespace Mailer
 	class Console : public IMailer
 	{
 	public:
+		Type GetType() const override { return Type::Console; }
+
 		SendResult Send(const Email& message) const override;
 	};
 
@@ -83,6 +85,8 @@ namespace Mailer
 	public:
 		SMTP(const std::string& host, unsigned int port, const std::string& username,
 			 const std::string& password, const std::string& displayName = "");
+
+		Type GetType() const override { return Type::SMTP; }
 
 		SendResult Send(const Email& message) const override;
 

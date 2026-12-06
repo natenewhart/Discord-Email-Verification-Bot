@@ -4,6 +4,7 @@
 #include <iostream>
 #include <format>
 
+#include "Exceptions.h"
 #include "VerifierBot.h"
 #include "EnvLoader.h"
 
@@ -21,9 +22,9 @@ int BotMain()
         VerifierBot bot;
         bot.Start();
     }
-    catch (const std::exception& e)
+    catch (...)
     {
-        std::cerr << "Startup failed: " << e.what() << '\n';
+        std::cerr << "Startup failed: " << Exceptions::describe() << '\n';
         return -1;
     }
 

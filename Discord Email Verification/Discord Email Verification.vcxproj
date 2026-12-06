@@ -167,6 +167,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\ConfigKeys.h" />
+    <ClInclude Include="src\Exceptions.h" />
     <ClInclude Include="src\GuildRegistry.h" />
     <ClInclude Include="src\Mailer.h" />
     <ClInclude Include="src\EnvLoader.h" />

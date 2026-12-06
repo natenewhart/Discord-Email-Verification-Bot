@@ -21,12 +21,17 @@ static std::optional<Mailer::SendError> describeSmtpError(int error, const std::
 namespace Mailer
 {
     // ------------------------------ General ------------------------------
+
+	// IMailer children type names. This is source of truth for all files using mailer
+	inline constexpr std::string_view cConsole = "console";
+	inline constexpr std::string_view cSMTP    = "smtp";
+
 	namespace // Anonymous namespace
 	{
 		constexpr std::array scStringToMailerType = // Static array maps "string" -> "Mailer::Type"
 		{
-			std::pair{std::string_view{"console"}, Mailer::Type::Console},
-			std::pair{std::string_view{"smtp"},    Mailer::Type::SMTP}
+			std::pair{std::string_view{cConsole}, Mailer::Type::Console},
+			std::pair{std::string_view{cSMTP},    Mailer::Type::SMTP}
 		};
 	}
 	Type StringToType(std::string_view type) // Use scStringToMailerType map to return Type enumerate from string

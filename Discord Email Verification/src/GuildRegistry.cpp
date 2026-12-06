@@ -7,55 +7,45 @@
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 
+#include "Exceptions.h"
 #include "ConfigKeys.h"
 #include "EnvLoader.h"
 #include "StringUtils.h"
 
-static std::string handleExceptions(); // JSON Exception catching
 static std::expected<json, GuildRegistry::ConfigError> readConfigJson(); // Helper to read from file and save to json object with exception handling
 static std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
 
-static std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId); // Guild Validation helper. Return void on success and error message on failure
+static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::snowflake guildId); // Guild Validation helper. Return void on success and error message on failure
 
 GuildRegistry::GuildRegistry()
 {
-    try
+    auto configResult = readConfigJson();
+    if (!configResult)
+        throw std::runtime_error("Failed to load config file from disk");
+
+    auto& configJson = *configResult;
+    for (const auto& [guildId, guild] : configJson.at(ConfigKeys::cGuilds).items())
     {
-        auto configResult = readConfigJson();
-        if (!configResult)
-            throw std::runtime_error("Failed to load config file from disk");
+        // DEBUG ONLY: skip guild ids with underscore in front
+        if (guildId.empty() || guildId.front() == '_') continue; // "_" prefix marks a disabled/placeholder guild
 
-        auto& configJson = *configResult;
-
-        std::lock_guard<std::mutex> lock(mMapMutex);
-        for (const auto& [guildId, guild] : configJson[ConfigKeys::cGuilds].items())
+        try // Try-catch around validateGuild so .at() failures get skipped and not thrown out of constructor
         {
-            // DEBUG ONLY: skip guild ids with underscore in front
-            if (guildId.empty() || guildId.front() == '_') continue; // "_" prefix marks a disabled/placeholder guild
+            const dpp::snowflake id = ConvertJsonId(guildId);
 
-            try // Try-catch around validateGuild so .at() failures get skipped and not sen to handleExceptions
+            auto isValid = validateAndCleanGuild(guild, id); // File corruption / hand-edit check
+            if (!isValid) // validation check [i.e. is the json data biding by my guild json field rules]
             {
-                const dpp::snowflake id = ConvertJsonId(guildId);
-
-                auto isValid = validateGuild(guild, id); // File corruption / hand-edit check
-                if (!isValid)
-                {
-                    std::cerr << "Skipping guild " << guildId << ": " << isValid.error() << std::endl;
-                    continue;
-                }
-
-                mGuildIdToConfigMap.emplace(id, ConfigPtrFromJson(guild));
+                std::cerr << "Skipping guild " << guildId << " (invalid settings): " << isValid.error() << std::endl;
+                continue;
             }
-            catch (const std::exception& e)
-            {
-                std::cerr << "Skipping guild " << guildId << ": " << e.what() << std::endl;
-            }
+
+            mGuildIdToConfigMap.emplace(id, ConfigPtrFromJson(guild));
         }
-    }
-    catch (...)
-    {
-        std::cerr << handleExceptions() << std::endl;
-        throw;
+        catch (...) // [error checking, indicative of corrupted json file structure (bad .at(), json throws, etc)]
+        {
+            std::cerr << "Skipping guild " << guildId << " (malformed JSON): " << Exceptions::describe() << std::endl;
+        }
     }
 }
 
@@ -123,7 +113,7 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
     }
     catch (...)
     {
-        std::string errorMessage = handleExceptions();
+        std::string errorMessage = Exceptions::describe();
         return fail(ConfigErrorCode::JsonException, errorMessage);
     }
 }
@@ -162,7 +152,7 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
 
         edit(guild); // Call the provided edit function to modify the guild's JSON configuration
 
-        std::expected<void, std::string> guildResults = validateGuild(guild, id); // Validate all inputted guild json values and clean
+        std::expected<void, std::string> guildResults = validateAndCleanGuild(guild, id); // Validate all inputted guild json values and clean
         if (!guildResults) return fail(ConfigErrorCode::GuildInvalidInput, std::move(guildResults.error()));
 
         ConfigPtr configPtr = ConfigPtrFromJson(guild); // Construct config object with new json values
@@ -174,7 +164,7 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
     }
     catch (...)
     {
-        std::string errorMessage = handleExceptions();
+        std::string errorMessage = Exceptions::describe();
         return fail(ConfigErrorCode::JsonException, errorMessage);
     }
 }
@@ -243,20 +233,6 @@ bool GuildRegistry::WriteToConfigFile(const json& configJson) const
 // 
 // ===============================================================
 
-static std::string handleExceptions() // Must be called from inside a catch block. Logs and returns a description
-{
-    std::string msg;
-    try { throw; }
-    catch (const json::parse_error&  e) { msg = std::format("JSON syntax error at byte {}: {}", e.byte, e.what()); } // Missing quotes, trailing commas
-    catch (const json::out_of_range& e) { msg = std::string("Missing key: ") + e.what(); }                           // .at("key") not found
-    catch (const json::type_error&   e) { msg = std::string("Type mismatch: ") + e.what(); }                         // JSON type doesn't match C++ type
-    catch (const json::exception&    e) { msg = std::string("JSON error: ") + e.what(); }                            // Other nlohmann errors
-    catch (const std::exception&     e) { msg = std::string("Exception: ") + e.what(); }
-    catch (...) { msg = "Unknown exception"; }
-
-    return msg;
-}
-
 static std::expected<json, GuildRegistry::ConfigError> readConfigJson() // May throw on bad JSON; mandatory that you call inside a try
 {
     std::ifstream file(Env::getVar("CONFIG_FILE"));
@@ -303,7 +279,7 @@ static bool isValidVerifiedRole(std::string_view verifiedId, dpp::snowflake guil
     return true;
 }
 
-static std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId)
+static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::snowflake guildId)
 {
     auto& rawDomains = guild.at(ConfigKeys::cAllowedDomains);
     auto allowedDomains = Verify::NormalizeAndValidateDomainList(rawDomains.get<std::vector<std::string>>());

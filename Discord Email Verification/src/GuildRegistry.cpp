@@ -24,7 +24,7 @@ GuildRegistry::GuildRegistry()
         throw std::runtime_error("Failed to load config file from disk");
 
     auto& configJson = *configResult;
-    for (const auto& [guildId, guild] : configJson.at(ConfigKeys::cGuilds).items())
+    for (auto& [guildId, guild] : configJson.at(ConfigKeys::cGuilds).items())
     {
         // DEBUG: (remove upon release) skip guild ids with underscore in front
         if (guildId.empty() || guildId.front() == '_') continue; // "_" prefix marks a disabled/placeholder guild

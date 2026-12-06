@@ -113,7 +113,7 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
     }
     catch (...)
     {
-        return fail(ConfigErrorCode::JsonException, Exceptions::describe());
+        return fail(ConfigErrorCode::Exception, Exceptions::describe());
     }
 }
 
@@ -163,8 +163,7 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
     }
     catch (...)
     {
-        std::string errorMessage = Exceptions::describe();
-        return fail(ConfigErrorCode::JsonException, errorMessage);
+        return fail(ConfigErrorCode::Exception, Exceptions::describe());
     }
 }
 

@@ -27,7 +27,7 @@ public:
 	using ConfigPtr = std::shared_ptr<const Config>; // Point to const Config immutable read access
 	enum class ConfigErrorCode // Types of errors returned from EditConfig
 	{
-		FileReadFailure, FileWriteFailure, JsonException, GuildInvalidInput,
+		FileReadFailure, FileWriteFailure, Exception, GuildInvalidInput,
 		GuildNotFound, GuildAlreadyExists // Custom public wrapper return types not returned by EditConfig
 	};
 	struct ConfigError // Error Return package for public facing EditConfig wrappers

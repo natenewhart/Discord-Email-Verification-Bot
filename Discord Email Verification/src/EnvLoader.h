@@ -67,7 +67,7 @@ inline std::string Env::getVar(const std::string& name, const std::string& fallb
 	return value;
 }
 
-std::string Env::getVar(const std::string& name)
+inline std::string Env::getVar(const std::string& name)
 {
 	std::string value;
 	if (!detail::tryGetVar(name.c_str(), value))

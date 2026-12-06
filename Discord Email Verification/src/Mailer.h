@@ -1,11 +1,6 @@
 // Nate Newhart - Mailer.h
 // Virtual email sending parent 
 
-// TODO
-/*
-* Make GetType() virtual function which returns type enum and GetTypeStr() which converts to a string automatically
-*/
-
 #pragma once
 
 #include <string>

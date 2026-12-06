@@ -14,6 +14,7 @@
 static inline std::string handleExceptions(); // JSON Exception catching
 static inline std::expected<json, GuildRegistry::ConfigError> readConfigJson(); // Helper to read from file and save to json object with exception handling
 static inline std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
+
 static inline std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId); // Guild Validation helper. Return void on success and error message on failure
 
 GuildRegistry::GuildRegistry()
@@ -219,8 +220,6 @@ dpp::snowflake GuildRegistry::ConvertJsonId(const json& jsonItem) const
     return dpp::snowflake(std::stoull(jsonItem.get<std::string>()));
 }
 
-// --------------------------- AddGuildConfig + Helpers ---------------------------
-
 bool GuildRegistry::WriteToConfigFile(const json& configJson) const 
 {
     // Lock jsonMutex before calling this function
@@ -238,9 +237,13 @@ bool GuildRegistry::WriteToConfigFile(const json& configJson) const
     return outputFile.good();
 }
 
-// ------------------- Exception and Validation Helpers -------------------
+// ===============================================================
+// 
+// Static Helper Functions (private to this file)
+// 
+// ===============================================================
 
-inline std::string handleExceptions() // Must be called from inside a catch block. Logs and returns a description
+static inline std::string handleExceptions() // Must be called from inside a catch block. Logs and returns a description
 {
     std::string msg;
     try { throw; }
@@ -266,6 +269,8 @@ inline std::unexpected<GuildRegistry::ConfigError> fail(GuildRegistry::ConfigErr
 {
     return std::unexpected(GuildRegistry::ConfigError{ code, std::move(failMsg) });
 }
+
+// ----------------------- validateGuild definition and Helpers -----------------------
 
 static inline bool isControlChar(unsigned char c)
 {
@@ -298,7 +303,7 @@ static inline bool isValidVerifiedRole(std::string_view verifiedId, dpp::snowfla
     return true;
 }
 
-inline std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId)
+static inline std::expected<void, std::string> validateGuild(json& guild, dpp::snowflake guildId)
 {
     auto& rawDomains = guild.at(ConfigKeys::cAllowedDomains);
     auto allowedDomains = Verify::NormalizeAndValidateDomainList(rawDomains.get<std::vector<std::string>>());

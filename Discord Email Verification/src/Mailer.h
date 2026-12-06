@@ -37,7 +37,7 @@ namespace Mailer
 	inline constexpr std::string_view cSMTP    = "smtp";
 
 	Type StringToType(std::string_view type); // Convert mailer type string to type [EX: "smtp" -> Type::SMTP]
-	std::string_view TypeToString(Type type);
+	std::string TypeToString(Type type);
 
 	struct Email
 	{
@@ -65,7 +65,7 @@ namespace Mailer
 		virtual ~IMailer() = default;
 
 		virtual Type GetType() const = 0;
-		std::string_view GetTypeStr() const { return TypeToString(GetType()); }
+		std::string GetTypeStr() const { return TypeToString(GetType()); }
 
 		virtual SendResult Send(const Email& message) const = 0; // Send email virtual
 	}; 

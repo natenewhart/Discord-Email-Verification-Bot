@@ -11,11 +11,22 @@
 
 int BotMain()
 {
-	if (!Env::load()) return -1;
+    if (!Env::load())
+    {
+        std::cerr << "Env load failed" << '\n';
+        return -1;
+    }
+    try
+    {
+        VerifierBot bot;
+        bot.Start();
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "Startup failed: " << e.what() << '\n';
+        return -1;
+    }
 
-    VerifierBot bot;
-
-    bot.Start();
     return 0;
 }
 

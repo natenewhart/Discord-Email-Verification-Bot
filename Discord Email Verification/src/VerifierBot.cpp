@@ -126,6 +126,16 @@ static SMTPInput parseSMTPInput(const dpp::command_data_option& sub, bool useDef
 	}
 	return input;
 }
+static inline void setGuildJsonSMTPMembers(json& guild, const SMTPInput& smtp)
+{
+	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "smtp";
+
+	if (smtp.host)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cHost] = *smtp.host;
+	if (smtp.port)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPort] = std::to_string(*smtp.port);
+	if (smtp.username)    guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cUsername] = *smtp.username;
+	if (smtp.password)    guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPassword] = *smtp.password;
+	if (smtp.displayName) guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cDisplayName] = *smtp.displayName;
+}
 
 // ---- ----
 
@@ -243,17 +253,6 @@ void VerifierBot::HandleHelp(const dpp::slashcommand_t& event)
 	}
 
 	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
-}
-
-static inline void setGuildJsonSMTPMembers(json& guild, const SMTPInput& smtp)
-{
-	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = "smtp";
-
-	if (smtp.host)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cHost]        = *smtp.host;
-	if (smtp.port)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPort]        = std::to_string(*smtp.port);
-	if (smtp.username)    guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cUsername]    = *smtp.username;
-	if (smtp.password)    guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPassword]    = *smtp.password;
-	if (smtp.displayName) guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cDisplayName] = *smtp.displayName;
 }
 
 void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)

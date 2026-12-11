@@ -368,7 +368,6 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
-/external
 /Discord Email Verification/vcpkg_installed
 /Discord Email Verification/config.json
 /Discord Email Verification/old.env

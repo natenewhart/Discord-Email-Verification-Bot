@@ -1,4 +1,4 @@
-// Exceptions.h
+// Nate Newhart - Exceptions.h
 // Namespace to hold exception handling functions like 
 
 #pragma once

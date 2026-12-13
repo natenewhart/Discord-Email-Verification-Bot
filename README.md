@@ -76,7 +76,28 @@ Each server has its own settings (verified role, allowed domains and mailer), st
 
 ## Running it yourself
 
-If you are interested in hosting this bot and data base on your own system you can do so with some setup beforehand.
+The easiest way to run the bot is with a prebuilt release, so no compiling is needed.
+
+### Requirements
+- Windows 10 or 11 (x64)
+- A Discord bot token from the [Discord Developer Portal](https://discord.com/developers/applications)
+
+### Setup
+1. Download the latest `Discord-Email-Verification-<version>.zip` from [Releases](../../releases) and unzip it anywhere.
+2. Rename `.env.example` to `.env` and open it in a text editor. Set `BOT_TOKEN` to your bot token:
+   ```env
+   BOT_TOKEN=your_bot_token
+   CONFIG_FILE=config.json
+   ```
+3. Rename `config.example.json` to `config.json`.
+4. Run `Discord Email Verification.exe`, invite the bot to your server, then run `/setup smtp` (or `/setup console` for testing).
+
+> [!IMPORTANT]
+> Keep `.env`, `config.json` and the `.dll` files in the same folder as the exe, or the bot won't start.
+
+## Compiling from scratch
+
+If you are interested in compiling and/or editing the source code from scratch you can do so with some setup beforehand.
 
 ### Requirements
 - A Discord bot token
@@ -84,6 +105,9 @@ If you are interested in hosting this bot and data base on your own system you c
 - The D++ 10.1 Windows build for MSVC, from the [D++ releases](https://github.com/brainboxdotcc/DPP/releases)
 
 ### Setup
+> [!NOTE]
+> You can copy `.env.example` and `config.example.json` from the repo and rename them to `.env` and `config.json` instead of creating the files from scratch.
+
 1. Clone the repo and open the solution in Visual Studio.
 2. Extract the D++ Release and Debug builds into `<solution dir>\external\DPP\x64-MSVC-Release` and `<solution dir>\external\DPP\x64-MSVC-Debug`.
 3. In the project folder (`<solution dir>\Discord Email Verification`), create a `.env` file:
@@ -93,7 +117,6 @@ If you are interested in hosting this bot and data base on your own system you c
    ```
 4. In the same folder, create the config file named in `CONFIG_FILE`:
    ```json
-   // in file config.json
    
    { "guilds": {} }
    ```

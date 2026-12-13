@@ -24,7 +24,7 @@ GuildRegistry::GuildRegistry()
         throw std::runtime_error("Failed to load config file from disk");
 
     auto& configJson    = *configResult;
-    const auto original =  configJson; // Copy of original json object before changes
+    const auto original =  configJson;   // Copy of original json object before changes
 
     if (!configJson.is_object())   // Overwrite bad json data covers null (empty file), arrays, strings, numbers
         configJson = nlohmann::json::object();
@@ -39,17 +39,17 @@ GuildRegistry::GuildRegistry()
     {
         try // Try-catch around validateAndCleanGuild so .at() failures get skipped and not thrown out of constructor
         {
+            if (guildId.front() == '_') // Skip guilds with '_' infront
+            {
+                std::cerr << "Skipping guild " << guildId << " (guilds with '_' prefix skipped): " << std::endl;
+                continue;
+            }
             const dpp::snowflake id = ConvertJsonId(guildId);
 
             auto isValid = validateAndCleanGuild(guild, id); // File corruption / hand-edit check
             if (!isValid) // validation check [i.e. is the json data biding by my guild json field rules]
             {
                 std::cerr << "Skipping guild " << guildId << " (invalid settings): " << isValid.error() << std::endl;
-                continue;
-            }
-            if (guildId.front() == '_')
-            {
-                std::cerr << "Skipping guild " << guildId << " (guilds with '_' prefix skipped): " << std::endl;
                 continue;
             }
 

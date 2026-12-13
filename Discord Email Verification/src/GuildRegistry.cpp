@@ -26,12 +26,12 @@ GuildRegistry::GuildRegistry()
     auto& configJson    = *configResult;
     const auto original =  configJson;   // Copy of original json object before changes
 
-    if (!configJson.is_object())   // Overwrite bad json data covers null (empty file), arrays, strings, numbers
-        configJson = nlohmann::json::object();
+    if (!configJson.is_object()) // Overwrite bad json data (empty file), arrays, strings, numbers
+        configJson = json::object();
 
     if (!configJson.contains(ConfigKeys::cGuilds) || !configJson.at(ConfigKeys::cGuilds).is_object())
     {
-        configJson[ConfigKeys::cGuilds] = nlohmann::json::object();
+        configJson[ConfigKeys::cGuilds] = json::object();
         std::cerr << std::format("Config key '{}' missing or not an object; resetting to empty\n",
                                  ConfigKeys::cGuilds);
     }
@@ -253,8 +253,13 @@ bool GuildRegistry::WriteToConfigFile(const json& configJson) const
 static std::optional<json> readConfigJson()
 {
     std::ifstream file(Env::getVar("CONFIG_FILE"));
+
+    if (file.peek() == std::ifstream::traits_type::eof()) // Check if file is empty
+        return nullptr; // null json object (passes std::optional as non failure type)
+
     if (!file.is_open())
         return std::nullopt;
+
     return json::parse(file);
 }
 

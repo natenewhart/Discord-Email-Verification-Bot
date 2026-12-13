@@ -58,7 +58,7 @@ private:
 	ConfigPtr ConfigPtrFromJson(const json& guild); // ConfigPtr constructor using json data
 
 	std::unique_ptr<const Mailer::IMailer> AllocateMailer(const json& guildJson, Mailer::Type type) const;
-	dpp::snowflake ConvertJsonId(const json& jsonItem) const;
+	dpp::snowflake ConvertJsonId(const json& jsonItem) const; // Convert json string to id snowflake. This will throw if the string can't be converted to usnigned int 64
 
 	bool WriteToConfigFile(const json& configJson) const; // Write json file updates to disk
 

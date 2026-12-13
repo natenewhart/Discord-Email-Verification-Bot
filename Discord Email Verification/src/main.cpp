@@ -12,9 +12,11 @@
 
 int BotMain()
 {
-    if (!Env::load())
+    if (!Env::load(".env"))
     {
-        std::cerr << "Env load failed" << '\n';
+        std::cerr
+            << "ERROR: Failed to load the .env file.\n"
+            << "The bot needs a file named \".env\" in the same folder as the .exe.\n";
         return -1;
     }
     try

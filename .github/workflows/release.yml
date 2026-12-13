@@ -24,8 +24,8 @@ jobs:
       - name: Detect solution and game name
         shell: pwsh
         run: |
-          $sln = @(Get-ChildItem -Filter *.sln)
-          if ($sln.Count -ne 1) { throw "Expected exactly one .sln in the repo root, found $($sln.Count)" }
+          $sln = @(Get-ChildItem -File | Where-Object Extension -in '.sln', '.slnx')
+          if ($sln.Count -ne 1) { throw "Expected exactly one .sln or .slnx in the repo root, found $($sln.Count)" }
 
           $name = "${{ vars.GAME_NAME || github.event.repository.name }}"
           $name = $name -replace '[^A-Za-z0-9_-]+', '-'

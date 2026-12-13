@@ -1,3 +1,8 @@
+# To publish a release, tag a commit and push the tag:
+#   git tag v1.0.0
+#   git push origin v1.0.0
+# A tag with a dash (for example v1.0.0-beta) is published as a pre-release.
+
 name: Release
 
 on:
@@ -15,13 +20,13 @@ jobs:
 
       - uses: microsoft/setup-msbuild@v2
 
+      # Finds the .sln and picks the name used for the zip files
       - name: Detect solution and game name
         shell: pwsh
         run: |
           $sln = @(Get-ChildItem -Filter *.sln)
           if ($sln.Count -ne 1) { throw "Expected exactly one .sln in the repo root, found $($sln.Count)" }
 
-          # Game name: optional repo variable GAME_NAME, otherwise the repo name
           $name = "${{ vars.GAME_NAME || github.event.repository.name }}"
           $name = $name -replace '[^A-Za-z0-9_-]+', '-'
 
@@ -31,13 +36,13 @@ jobs:
       - name: Build
         run: msbuild "${{ env.SOLUTION }}" /p:Configuration=Release /p:Platform=x64 /m
 
+      # Builds two zips: one for users, one with debug symbols for you
       - name: Package
         shell: pwsh
         run: |
           $tag  = "${{ github.ref_name }}"
           $name = $env:GAME_NAME
 
-          # Find the built exe anywhere under bin/Release-x64
           $exes = @(Get-ChildItem "bin/Release-x64" -Recurse -Filter *.exe)
           if ($exes.Count -ne 1) {
             $exes | ForEach-Object { Write-Host $_.FullName }
@@ -49,12 +54,19 @@ jobs:
 
           New-Item -ItemType Directory dist/game, dist/symbols -Force | Out-Null
 
-          # Player zip: exe + res (if the game has one)
+          # User zip: exe, every DLL beside it, res folder, and config templates
           Copy-Item $exe.FullName "dist/game/$name.exe"
+          Get-ChildItem $dir -Filter *.dll | Copy-Item -Destination dist/game
           if (Test-Path "$dir/res") { Copy-Item "$dir/res" dist/game/res -Recurse }
+
+          foreach ($f in @(".env.example", "config.example.json")) {
+            if (-not (Test-Path $f)) { throw "Missing $f in repo root" }
+            Copy-Item $f "dist/game/$f"
+          }
+
           Compress-Archive dist/game/* "dist/$name-$tag.zip"
 
-          # Symbols zip: pdb + the exact exe it matches
+          # Symbols zip: the pdb plus the exact exe it matches
           Copy-Item $pdb dist/symbols/
           Copy-Item $exe.FullName dist/symbols/
           Compress-Archive dist/symbols/* "dist/$name-$tag-symbols.zip"
@@ -64,4 +76,4 @@ jobs:
           files: dist/*.zip
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, '-') }}
-          body: "**Players:** download `${{ env.GAME_NAME }}-${{ github.ref_name }}.zip`. The symbols zip and source code archives are for developers."
+          body: "**Users:** download `${{ env.GAME_NAME }}-${{ github.ref_name }}.zip`, then copy `.env.example` to `.env` and `config.example.json` to your config file name and fill them in. The symbols zip and source code archives are for developers."

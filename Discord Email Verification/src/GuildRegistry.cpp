@@ -39,11 +39,13 @@ GuildRegistry::GuildRegistry()
     {
         try // Try-catch around validateAndCleanGuild so .at() failures get skipped and not thrown out of constructor
         {
+#ifndef NDEBUG
             if (guildId.front() == '_') // Skip guilds with '_' infront
             {
                 std::cerr << "Skipping guild " << guildId << " (guilds with '_' prefix skipped): " << std::endl;
                 continue;
             }
+#endif
             const dpp::snowflake id = ConvertJsonId(guildId);
 
             auto isValid = validateAndCleanGuild(guild, id); // File corruption / hand-edit check

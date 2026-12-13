@@ -9,6 +9,9 @@
 .env.*
 *.env.*
 
+# Let example env file pass gitignore
+!.env.example
+
 # User-specific files
 *.rsuser
 *.suo
@@ -372,8 +375,9 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Specific ignores
 /Discord Email Verification/vcpkg_installed
 /Discord Email Verification/config.json
-/Discord Email Verification/old.env
 /.claude
 /.mcp.json

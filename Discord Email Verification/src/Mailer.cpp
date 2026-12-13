@@ -7,7 +7,7 @@
 #include <smtpclient/cpp/opportunisticsecuresmtpclient.hpp>
 #include <stdexcept>
 
-// Error Constants
+// SMTP Error Type Constants
 #include <smtpclient/smtpclienterrors.h>
 #include <smtpclient/socketerrors.h>
 #include <smtpclient/sslerrors.h>

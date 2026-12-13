@@ -21,7 +21,6 @@ dist/
 /.claude
 /.mcp.json
 
-
 # User-specific files
 *.rsuser
 *.suo

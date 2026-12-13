@@ -12,6 +12,16 @@
 # Let example env file pass gitignore
 !.env.example
 
+# Release zips built by release.ps1
+dist/
+
+# Specific ignores
+/Discord Email Verification/vcpkg_installed
+/Discord Email Verification/config.json
+/.claude
+/.mcp.json
+
+
 # User-specific files
 *.rsuser
 *.suo
@@ -375,9 +385,3 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
-
-# Specific ignores
-/Discord Email Verification/vcpkg_installed
-/Discord Email Verification/config.json
-/.claude
-/.mcp.json

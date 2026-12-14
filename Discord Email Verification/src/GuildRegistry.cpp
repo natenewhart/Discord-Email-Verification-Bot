@@ -15,7 +15,11 @@
 static std::optional<json> readConfigJson(); // Helper to read from file and save to json object with exception handling
 static std::unexpected<GuildRegistry::ConfigError> failConfig(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
 
-static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::snowflake guildId); // Guild Validation helper. Return void on success and error message on failure
+static std::expected<dpp::snowflake, std::string> validateAndCleanGuild(std::string_view guildIdStr, json& guild); // Guild Validation helper. Return void on success and error message on failure
+
+static GuildRegistry::ConfigPtr configPtrFromJson(const json& guild); // ConfigPtr constructor using json data
+static std::unique_ptr<const Mailer::IMailer> allocateMailer(const json& guildJson, Mailer::Type type);
+static dpp::snowflake convertJsonId(const json& jsonItem); // Convert json string to id snowflake. This will throw if the string can't be converted to usnigned int 64
 
 GuildRegistry::GuildRegistry()
 {
@@ -24,40 +28,35 @@ GuildRegistry::GuildRegistry()
         throw std::runtime_error("Failed to load config file from disk");
 
     auto& configJson    = *configResult;
-    const auto original =  configJson;   // Copy of original json object before changes
+    const auto original =  configJson;
 
     if (!configJson.is_object()) // Overwrite bad json data (empty file), arrays, strings, numbers
         configJson = json::object();
 
     if (!configJson.contains(ConfigKeys::cGuilds) || !configJson.at(ConfigKeys::cGuilds).is_object())
     {
-        configJson[ConfigKeys::cGuilds] = json::object();
-        std::cerr << std::format("Config key '{}' missing or not an object; resetting to empty\n",
-                                 ConfigKeys::cGuilds);
+        configJson[ConfigKeys::cGuilds] = json::object(); // Overwrite guilds object to empty
+        std::cerr << std::format("Config key '{}' missing or not an object; resetting to empty\n", ConfigKeys::cGuilds);
     }
     for (auto& [guildId, guild] : configJson.at(ConfigKeys::cGuilds).items())
     {
         try // Try-catch around validateAndCleanGuild so .at() failures get skipped and not thrown out of constructor
         {
-#ifndef NDEBUG
+#ifndef NDEBUG // DEBUG ONLY: skip guilds with "_" infront. In release mode these guilds will be skipped using normal error message instead
             if (!guildId.empty() && guildId.front() == '_') // Skip guilds with '_' infront
             {
                 std::cerr << "Skipping guild " << guildId << " (guilds with '_' prefix skipped): " << std::endl;
                 continue;
             }
 #endif
-            // TODO: dont use ConvertJsonId as the source of verifying the guildId string is actually a propper guild id
-            // Either run a verification function before the convertion or have the verification in the conversion and use std::exception or something
-            const dpp::snowflake id = ConvertJsonId(guildId);
-
-            auto isValid = validateAndCleanGuild(guild, id); // File corruption / hand-edit check
-            if (!isValid) // validation check [i.e. is the json data biding by my guild json field rules]
+            auto validResults = validateAndCleanGuild(guildId, guild); // File corruption and outside file editing check
+            if (!validResults) // validation check [i.e. is the json data biding by my guild json field rules]
             {
-                std::cerr << "Skipping guild " << guildId << " (invalid settings): " << isValid.error() << std::endl;
+                std::cerr << "Skipping guild " << guildId << " (invalid settings): " << validResults.error() << std::endl;
                 continue;
             }
 
-            mGuildIdToConfigMap.emplace(id, ConfigPtrFromJson(guild));
+            mGuildIdToConfigMap.emplace(*validResults, configPtrFromJson(guild));
         }
         catch (...) // [error checking, indicative of corrupted json file structure (bad .at(), json throws, etc)]
         {
@@ -170,10 +169,11 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
 
         edit(guild); // Call the provided edit function to modify the guild's JSON configuration
 
-        std::expected<void, std::string> guildResults = validateAndCleanGuild(guild, id); // Validate all inputted guild json values and clean
+        // TODO: split up guild id validation outside of validate and clean guild that was a dumb decision on my part
+        std::expected<void, std::string> guildResults = validateAndCleanGuild(id, guild); // Validate all inputted guild json values and clean
         if (!guildResults) return failConfig(ConfigErrorCode::GuildInvalidInput, std::move(guildResults.error()));
 
-        ConfigPtr configPtr = ConfigPtrFromJson(guild); // Construct config object with new json values
+        ConfigPtr configPtr = configPtrFromJson(guild); // Construct config object with new json values
         if (!WriteToConfigFile(configJson)) return failConfig(ConfigErrorCode::FileWriteFailure); // Write to disk
 
         std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
@@ -186,19 +186,19 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
     }
 }
 
-GuildRegistry::ConfigPtr GuildRegistry::ConfigPtrFromJson(const json& guild)
+static GuildRegistry::ConfigPtr configPtrFromJson(const json& guild)
 {
     auto mailerType = Mailer::StringToType(guild.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::cType).get<std::string>());
     
-    return std::make_shared<const Config>(Config
+    return std::make_shared<const GuildRegistry::Config>(GuildRegistry::Config
     {
         guild.at(ConfigKeys::cAllowedDomains).get<std::vector<std::string>>(),
-        AllocateMailer(guild, mailerType),
-        ConvertJsonId(guild.at(ConfigKeys::cVerifiedRoleId))
+        allocateMailer(guild, mailerType),
+        convertJsonId(guild.at(ConfigKeys::cVerifiedRoleId))
     });
 }
 
-std::unique_ptr<const Mailer::IMailer> GuildRegistry::AllocateMailer(const json& guildJson, Mailer::Type type) const
+static std::unique_ptr<const Mailer::IMailer> allocateMailer(const json& guildJson, Mailer::Type type)
 {
     switch (type)
     {
@@ -221,7 +221,7 @@ std::unique_ptr<const Mailer::IMailer> GuildRegistry::AllocateMailer(const json&
     throw std::invalid_argument("AllocateMailer: unknown mailer type " + std::to_string(static_cast<int>(type)));
 }
 
-dpp::snowflake GuildRegistry::ConvertJsonId(const json& jsonItem) const
+static dpp::snowflake convertJsonId(const json& jsonItem)
 {
     return dpp::snowflake(std::stoull(jsonItem.get<std::string>()));
 }
@@ -285,13 +285,19 @@ static bool hasControlChars(std::string_view str)
     return std::any_of(str.begin(), str.end(), isControlChar);
 }
 
+static bool isValidJsonId(std::string_view idStr)
+{
+    // TODO: use std::from_chars instead of this check
+    if (idStr.empty() || idStr.size() > 20) return false;             // uint64 max is 20 digits
+    if (!std::all_of(idStr.begin(), idStr.end(),
+        [](unsigned char c) { return c >= '0' && c <= '9'; }))  return false; // digits only
+    return true;
+}
+
 static bool isValidVerifiedRole(std::string_view verifiedId, dpp::snowflake guildId)
 {
-    if (verifiedId.empty() || verifiedId.size() > 20) return false;             // uint64 max is 20 digits
-    if (!std::all_of(verifiedId.begin(), verifiedId.end(),
-                     [](unsigned char c) { return c >= '0' && c <= '9'; }))  return false; // digits only
     if (verifiedId == guildId.str()) return false; // Make sure role doesn't equal @everyone
-    return true;
+    return isValidJsonId(verifiedId);
 }
 
 static bool isValidPassword(std::string_view password)
@@ -314,8 +320,15 @@ static bool isValidDisplayName(std::string_view name)
     return true;
 }
 
-static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::snowflake guildId)
+static std::expected<dpp::snowflake, std::string> validateAndCleanGuild(std::string_view guildIdStr, json& guild)
 {
+    // Parse Inputted Guild ID value
+    if (!isValidJsonId(guildIdStr))
+        return std::unexpected("Invalid guild id '" + std::string(guildIdStr) + "'.");
+
+    dpp::snowflake id = convertJsonId(guildIdStr);
+
+    // Parse Allowed Domains
     auto& rawDomains = guild.at(ConfigKeys::cAllowedDomains);
     auto allowedDomains = Verify::NormalizeAndValidateDomainList(rawDomains.get<std::vector<std::string>>());
     if (!allowedDomains)
@@ -323,7 +336,7 @@ static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::
 
     rawDomains = std::move(*allowedDomains); // Store the normalized version to json
 
-    // Trim and save to json and return copy of string
+    // Trim json object string helper
     auto trimField = [](json& obj, std::string_view key)
     {
         auto& field = obj.at(std::string(key));
@@ -331,11 +344,13 @@ static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::
         return field.get<std::string>();
     };
 
+    // Parse Verified role
     const auto verifiedId = trimField(guild, ConfigKeys::cVerifiedRoleId);
-    if (!isValidVerifiedRole(verifiedId, guildId))
+    if (!isValidVerifiedRole(verifiedId, id))
         return std::unexpected("The verified role must be a specific role, not @everyone. Pick or create a role like \"Verified\".");
 
-    auto& mailer = guild.at(ConfigKeys::cMailer);
+    // Parse Mailer Fields
+    auto& mailer    = guild.at(ConfigKeys::cMailer);
     const auto type = trimField(mailer, ConfigKeys::Mailer::cType);
     if (type == Mailer::cSMTP)
     {
@@ -360,6 +375,6 @@ static std::expected<void, std::string> validateAndCleanGuild(json& guild, dpp::
     else if (type != Mailer::cConsole)
         return std::unexpected("Unknown mailer type '" + type + "'. Use smtp or console.");
 
-    return {};
+    return id; // Return the dpp::snowflake version of guild id at end
 }
 

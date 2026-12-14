@@ -54,12 +54,6 @@ public:
 private:
 	// NOT DISK THREAD SAFE: use json mutex before calling
 	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
-
-	ConfigPtr ConfigPtrFromJson(const json& guild); // ConfigPtr constructor using json data
-
-	std::unique_ptr<const Mailer::IMailer> AllocateMailer(const json& guildJson, Mailer::Type type) const;
-	dpp::snowflake ConvertJsonId(const json& jsonItem) const; // Convert json string to id snowflake. This will throw if the string can't be converted to usnigned int 64
-
 	bool WriteToConfigFile(const json& configJson) const; // Write json file updates to disk
 
 private:

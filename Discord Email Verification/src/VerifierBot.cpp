@@ -30,6 +30,7 @@ void VerifierBot::Start()
 
 void VerifierBot::OnGuildCreate(const dpp::guild_create_t& event)
 {
+#ifdef NDEBUG
 	const dpp::guild& g = event.created;
 	if (mGuildRegistry.DoesGuildExist(g.id) || g.system_channel_id.empty()) return; // Check if the guild is already registered or if the system channel is not a available on said guild
 
@@ -37,6 +38,7 @@ void VerifierBot::OnGuildCreate(const dpp::guild_create_t& event)
 		"Thanks for adding me! An admin needs to run `/setup` to get started:\n"
 		"`/setup console` for testing, or `/setup smtp` to send real emails.\n"
 		"Then members can use `/verify` and `/confirm`."));
+#endif
 }
 
 void VerifierBot::OnGuildDelete(const dpp::guild_delete_t& event)

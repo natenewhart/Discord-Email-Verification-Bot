@@ -25,7 +25,6 @@ static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id,
 
 static GuildRegistry::ConfigPtr configPtrFromJson(const json& guild); // ConfigPtr constructor using json data
 static std::unique_ptr<const Mailer::IMailer> allocateMailer(const json& guildJson, Mailer::Type type);
-static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr); // Convert json string to id snowflake. This will throw if the string can't be converted to usnigned int 64
 
 static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr); // Convert json string to id snowflake. This will return nullopt if the string can't be converted to usnigned int 64
 
@@ -37,7 +36,7 @@ GuildRegistry::GuildRegistry()
         switch (configResult.error())
         {
         case ReadErrorCode::OpenFailed:
-        throw std::runtime_error("Failed to load config file from disk");
+            throw std::runtime_error("Failed to load config file from disk");
 
         case ReadErrorCode::Missing:
             std::cerr << "File '" << Env::getVar("CONFIG_FILE") << "' not found. Creating new file.\n";
@@ -48,7 +47,6 @@ GuildRegistry::GuildRegistry()
 
     auto& configJson    = *configResult;
     const auto original =  configJson;
-
     if (!configJson.is_object()) // Overwrite bad json data (empty file), arrays, strings, numbers
     {
         configJson = json::object();
@@ -199,8 +197,6 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
         auto& configJson = *configResult;
         auto& guild = configJson[ConfigKeys::cGuilds][std::to_string(static_cast<uint64_t>(id))]; // Insert guild essentially
 
-        auto& guild = configJson[ConfigKeys::cGuilds][std::to_string(static_cast<uint64_t>(id))];
-
         edit(guild); // Call the provided edit function to modify the guild's JSON configuration
 
         auto guildResults = validateAndCleanGuild(id, guild); // Validate all inputted guild json values and clean
@@ -335,14 +331,6 @@ static bool hasControlChars(std::string_view str)
     return std::any_of(str.begin(), str.end(), isControlChar);
 }
 
-//static bool isValidJsonId(std::string_view idStr)
-//{
-//    if (idStr.empty() || idStr.size() > 20) return false;             // uint64 max is 20 digits
-//    if (!std::all_of(idStr.begin(), idStr.end(),
-//        [](unsigned char c) { return c >= '0' && c <= '9'; }))  return false; // digits only
-//    return true;
-//}
-
 static bool isValidVerifiedRole(std::string_view verifiedId, dpp::snowflake guildId)
 {
     if (verifiedId == guildId.str()) return false; // Make sure role doesn't equal @everyone
@@ -387,14 +375,6 @@ static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id,
         return std::unexpected(allowedDomains.error());
 
     rawDomains = std::move(*allowedDomains); // Store the normalized version to json
-
-    // Trim json object string helper
-    auto trimField = [](json& obj, std::string_view key)
-    {
-        auto& field = obj.at(std::string(key));
-        field = StringUtils::trimString(field.get<std::string>());
-        return field.get<std::string>();
-    };
 
     // Parse Verified role
     const auto& verifiedId = trimJsonField(guild, ConfigKeys::cVerifiedRoleId);

@@ -256,6 +256,9 @@ static std::unique_ptr<const Mailer::IMailer> allocateMailer(const json& guildJs
 
 static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr)
 {
+    if (idStr.length() > 1 && idStr.starts_with("0")) // Reject any id with leading zeros (e.g. "0123")
+        return std::nullopt;
+
     uint64_t id = 0;
     const char* first = idStr.data();
     const char* last  = idStr.data() + idStr.size();

@@ -17,7 +17,8 @@
 #include "EnvLoader.h"
 #include "StringUtils.h"
 
-static std::optional<json> readConfigJson(); // Helper to read from file and save to json object with exception handling
+enum class ReadErrorCode { Missing, OpenFailed };
+static std::expected<json, ReadErrorCode> readConfigJson(); // Helper to read from file and save to json object with exception handling
 static std::unexpected<GuildRegistry::ConfigError> failConfig(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
 
 static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id, json& guild); // Guild Validation helper. Return void on success and error message on failure
@@ -26,22 +27,37 @@ static GuildRegistry::ConfigPtr configPtrFromJson(const json& guild); // ConfigP
 static std::unique_ptr<const Mailer::IMailer> allocateMailer(const json& guildJson, Mailer::Type type);
 static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr); // Convert json string to id snowflake. This will throw if the string can't be converted to usnigned int 64
 
+static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr); // Convert json string to id snowflake. This will return nullopt if the string can't be converted to usnigned int 64
+
 GuildRegistry::GuildRegistry()
 {
     auto configResult = readConfigJson();
     if (!configResult)
+    {
+        switch (configResult.error())
+        {
+        case ReadErrorCode::OpenFailed:
         throw std::runtime_error("Failed to load config file from disk");
+
+        case ReadErrorCode::Missing:
+            std::cerr << "File '" << Env::getVar("CONFIG_FILE") << "' not found. Creating new file.\n";
+            configResult = json::object(); // Set default value upon missing file failure
+            break;
+        }
+    }
 
     auto& configJson    = *configResult;
     const auto original =  configJson;
 
     if (!configJson.is_object()) // Overwrite bad json data (empty file), arrays, strings, numbers
+    {
         configJson = json::object();
-
+        std::cerr << std::format("Config file '{}' has empty or bad data. Initializing empty json object.\n", Env::getVar("CONFIG_FILE"));
+    }
     if (!configJson.contains(ConfigKeys::cGuilds) || !configJson.at(ConfigKeys::cGuilds).is_object())
     {
         configJson[ConfigKeys::cGuilds] = json::object(); // Overwrite guilds object to empty
-        std::cerr << std::format("Config key '{}' missing or not an object; resetting to empty\n", ConfigKeys::cGuilds);
+        std::cerr << std::format("Config key '{}' missing or not an object; resetting to empty guilds object.\n", ConfigKeys::cGuilds);
     }
     for (auto& [guildId, guild] : configJson.at(ConfigKeys::cGuilds).items())
     {
@@ -110,15 +126,17 @@ std::unordered_map<dpp::snowflake, GuildRegistry::ConfigPtr> GuildRegistry::GetA
     return mGuildIdToConfigMap;
 }
 
-static std::expected<std::ifstream, GuildRegistry::ConfigError> fileReadAndCheck()
+static std::unexpected<GuildRegistry::ConfigError> readErrorCodeToEditFailure(const std::expected<json, ReadErrorCode>& configResult)
 {
-    std::ifstream file(Env::getVar("CONFIG_FILE"));
-    if (!file.is_open())
+    switch (configResult.error())
     {
-        std::cerr << "Could not open the file!" << std::endl;
-        return failConfig(GuildRegistry::ConfigErrorCode::FileReadFailure);
+    case ReadErrorCode::OpenFailed:
+        return failConfig(GuildRegistry::ConfigErrorCode::FileReadFailure, "Failed to load config file from disk");
+
+    case ReadErrorCode::Missing:
+        return failConfig(GuildRegistry::ConfigErrorCode::FileReadFailure, std::format("File '{}' could not be found", Env::getVar("CONFIG_FILE")));
     }
-    return file;
+    return failConfig(GuildRegistry::ConfigErrorCode::FileReadFailure, "Unknown read error"); // Fallback error
 }
 
 std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp::snowflake id)
@@ -128,8 +146,10 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
 
     try
     {
+        // See if you can use edit config to delete the guild? instead of a seperate delete function
         auto configResult = readConfigJson();
-        if (!configResult) return failConfig(ConfigErrorCode::Exception, "Failed to load config file from disk");
+        if (!configResult) return readErrorCodeToEditFailure(configResult);
+
         auto& configJson = *configResult;
 
         configJson.at(ConfigKeys::cGuilds).erase(std::to_string(static_cast<uint64_t>(id))); // Remove guild from json
@@ -173,8 +193,10 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
     try
     {
         auto configResult = readConfigJson();
-        if (!configResult) return failConfig(ConfigErrorCode::Exception, "Failed to load config file from disk");
+        if (!configResult) return readErrorCodeToEditFailure(configResult);
+
         auto& configJson = *configResult;
+        auto& guild = configJson[ConfigKeys::cGuilds][std::to_string(static_cast<uint64_t>(id))]; // Insert guild essentially
 
         auto& guild = configJson[ConfigKeys::cGuilds][std::to_string(static_cast<uint64_t>(id))];
 
@@ -271,16 +293,22 @@ bool GuildRegistry::WriteToConfigFile(const json& configJson) const
 
 // This function is meant to open your config file, check if file read worked, and then parse to json and return
 // This must be ran in a try catch block because both getVar() and json::parse() can throw exceptions
-// The optionality of this function only indicates if the file opening failed. It does not indicate if the environment variables or json parsing threw an exception
-static std::optional<json> readConfigJson()
+// Function returns json on success and an error code on failure
+// NOTE: function will return an empty json when the file is empty instead of an empty file failure
+static std::expected<json, ReadErrorCode> readConfigJson()
 {
-    std::ifstream file(Env::getVar("CONFIG_FILE"));
+    std::filesystem::path filePath = Env::getVar("CONFIG_FILE"); 
 
-    if (file.peek() == std::ifstream::traits_type::eof()) // Check if file is empty
-        return nullptr; // null json object (passes std::optional as non failure type)
+    if (!std::filesystem::exists(filePath))
+        return std::unexpected(ReadErrorCode::Missing); // Non-existant file
+
+    std::ifstream file(filePath);
 
     if (!file.is_open())
-        return std::nullopt;
+        return std::unexpected(ReadErrorCode::OpenFailed);
+
+    if (file.peek() == std::ifstream::traits_type::eof()) // Empty file check return null json and let it pass
+        return json::object(); // Return empty object
 
     return json::parse(file);
 }

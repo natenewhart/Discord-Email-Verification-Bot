@@ -8,6 +8,9 @@
 #include <stdexcept>
 #include <charconv>
 #include <filesystem>
+#include <format>
+#include <expected>
+#include <algorithm>
 
 #include "Exceptions.h"
 #include "ConfigKeys.h"

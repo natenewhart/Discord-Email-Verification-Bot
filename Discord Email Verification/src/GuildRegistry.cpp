@@ -7,6 +7,7 @@
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <charconv>
+#include <filesystem>
 
 #include "Exceptions.h"
 #include "ConfigKeys.h"

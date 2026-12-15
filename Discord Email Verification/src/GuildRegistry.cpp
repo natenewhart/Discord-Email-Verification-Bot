@@ -90,7 +90,8 @@ GuildRegistry::GuildRegistry()
             std::cerr << "Skipping guild " << guildId << " (bad guild entry): " << Exceptions::describe() << std::endl;
         }
     }
-    if (configJson != original && !WriteToConfigFile(configJson)) // Write all updated guild changes back disk
+
+    if (configJson != original && !WriteToConfigFile(configJson)) // Write all guild changes back to disk
         std::cerr << "Warning: couldn't save cleaned config to disk" << std::endl;
 }
 

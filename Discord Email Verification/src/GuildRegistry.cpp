@@ -335,6 +335,14 @@ static bool isValidDisplayName(std::string_view name)
     return true;
 }
 
+// Trim json object string helper
+static const std::string& trimJsonField(json& obj, std::string_view key) // Trim json field obj and return reference to string
+{
+    auto& field = obj.at(std::string(key));
+    field = StringUtils::trimString(field.get<std::string>());
+    return field.get_ref<const std::string&>();
+};
+
 static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id, json& guild)
 {
     // Parse Allowed Domains
@@ -354,19 +362,19 @@ static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id,
     };
 
     // Parse Verified role
-    const auto verifiedId = trimField(guild, ConfigKeys::cVerifiedRoleId);
+    const auto& verifiedId = trimJsonField(guild, ConfigKeys::cVerifiedRoleId);
     if (!isValidVerifiedRole(verifiedId, id))
-        return std::unexpected("The verified role must be a specific role, not @everyone. Pick or create a role like \"Verified\".");
+        return std::unexpected("The verified role is invalid. Pick or create a role like \"Verified\". [Make sure the role isn't @everyone]");
     
     // Parse Mailer Fields
     auto& mailer    = guild.at(ConfigKeys::cMailer);
-    const auto type = trimField(mailer, ConfigKeys::Mailer::cType);
+    const auto& type = trimJsonField(mailer, ConfigKeys::Mailer::cType);
     if (type == Mailer::cSMTP)
     {
-        const auto username    = trimField(mailer, ConfigKeys::Mailer::SMTP::cUsername);
-        const auto host        = trimField(mailer, ConfigKeys::Mailer::SMTP::cHost);
-        const auto password    = mailer.at(ConfigKeys::Mailer::SMTP::cPassword).get<std::string>(); // Don't trim password (leading and trailing white space leads to password failure
-        const auto displayName = trimField(mailer, ConfigKeys::Mailer::SMTP::cDisplayName);
+        const auto& username    = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cUsername);
+        const auto& host        = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cHost);
+        const auto& password    = mailer.at(ConfigKeys::Mailer::SMTP::cPassword).get<std::string>(); // Don't trim password (leading and trailing white space leads to password failure
+        const auto& displayName = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cDisplayName);
         
         // SMTP Checks
         if (!Verify::IsValidEmailFormat(username)) // Use verify email rule set

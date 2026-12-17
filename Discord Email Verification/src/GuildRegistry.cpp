@@ -201,11 +201,11 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
         auto guildResults = validateAndCleanGuild(id, guild); // Validate all inputted guild json values and clean
         if (!guildResults) return failConfig(ConfigErrorCode::GuildInvalidInput, std::move(guildResults.error()));
 
-        ConfigPtr configPtr = configPtrFromJson(guild); // Construct config object with new json values
+        ConfigPtr configPtr = configPtrFromJson(guild);                                           // Construct config object with new json values
         if (!WriteToConfigFile(configJson)) return failConfig(ConfigErrorCode::FileWriteFailure); // Write to disk
 
         std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
-		mGuildIdToConfigMap[id] = configPtr; // Note: this acts as an insert OR overwrite depending on previous existance of that guild
+		mGuildIdToConfigMap[id] = configPtr;            // Note: this acts as an insert OR overwrite depending on previous existance of that guild
         return configPtr;
     }
     catch (...)

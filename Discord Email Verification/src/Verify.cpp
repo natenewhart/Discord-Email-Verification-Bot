@@ -36,19 +36,20 @@ Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& vali
 	std::lock_guard<std::mutex> lock(mMutex);
 	RemoveExpiredSubmissionsLocked();
 
-	if (IsSubmittedLocked(userId)) // Overwrite user's old verification data if they run back to back submissions
+	const UserData* userData = FindUserDataLocked(userId);
+	if (userData) // If user already exists; overwrite user's old verification data if they run back to back submissions
 	{
-		auto elapsed = std::chrono::steady_clock::now() - mUserIdToVerificationData[userId].timestamp;
+		auto elapsed = std::chrono::steady_clock::now() - userData->timestamp;
 		if (elapsed < scSubmissionCooldown)
 		{
 			auto remaining = std::chrono::ceil<std::chrono::seconds>(scSubmissionCooldown - elapsed);
 			return failSubmit({ SubmissionErrorCode::CooldownFailure, remaining }); // Cooldown failure
 		}
+		//TODO: we don't actually need to remove the user before if add user is going to do an overwrite
+		// This is only needed if we don't want a second entry into the time queue.
 		RemoveUserLocked(userId); // Overwrite user when they double submit
 	}
-
-	AddUserLocked(userId, email);
-	return mUserIdToVerificationData[userId].verificationCode; // Return verification code
+	return AddUserLocked(userId, email); // Add user and return their verification code
 }
 
 Verify::ConfirmationResult Verify::ConfirmUser(tUserId userId, const std::string& code)
@@ -56,36 +57,30 @@ Verify::ConfirmationResult Verify::ConfirmUser(tUserId userId, const std::string
 	std::lock_guard<std::mutex> lock(mMutex);
 
 	RemoveExpiredSubmissionsLocked();
-	if (!IsSubmittedLocked(userId)) return failConfirm(ConfirmationErrorCode::UserNotFound); // User is not in system so fail
+	UserData* userData = FindUserDataLocked(userId);
+	if (!userData) return failConfirm(ConfirmationErrorCode::UserNotFound); // User is not in system so fail
 
 	std::string normCode = StringUtils::toUpper(code);
-	auto& data = mUserIdToVerificationData[userId];
-	if (data.verificationCode == normCode)
+	if (userData->verificationCode == normCode)
 	{
 		RemoveUserLocked(userId);
 		return {};
 	}
 
-	data.confirmationAttempts++;
-	if (data.confirmationAttempts >= scMaxConfirmationAttempts)
+	userData->confirmationAttempts++;
+	if (userData->confirmationAttempts >= scMaxConfirmationAttempts)
 	{
 		RemoveUserLocked(userId);
 		return failConfirm(ConfirmationErrorCode::TooManyAttempts);
 	}
 
-	return failConfirm({ ConfirmationErrorCode::WrongCode, scMaxConfirmationAttempts - data.confirmationAttempts });
+	return failConfirm({ ConfirmationErrorCode::WrongCode, scMaxConfirmationAttempts - userData->confirmationAttempts });
 }
 
-std::string Verify::GetVerificationCode(tUserId userId)
+Verify::UserData* Verify::FindUserDataLocked(tUserId userId)
 {
-	// TODO: use at() or use [...].verificationCode? IF YOU SWITCH MAKE SURE TO USE MUTEX
-	std::lock_guard<std::mutex> lock(mMutex);
-	return mUserIdToVerificationData.at(userId).verificationCode; // Return the verification code for the user
-}
-
-bool Verify::IsSubmittedLocked(tUserId userId)
-{
-	return mUserIdToVerificationData.find(userId) != mUserIdToVerificationData.end();
+	auto it = mUserIdToVerificationData.find(userId);
+	return it != mUserIdToVerificationData.end() ? &it->second : nullptr;
 }
 
 // ------------------------------ Private Helpers ------------------------------
@@ -116,28 +111,31 @@ void Verify::RemoveExpiredSubmissionsLocked()
 	}
 }
 
-void Verify::AddUserLocked(tUserId userId, const std::string& email)
+std::string Verify::AddUserLocked(tUserId userId, const std::string& email)
 {
 	auto code = GenerateRandomCode();
 	auto now  = std::chrono::steady_clock::now();
 	int attempts = 0;
 	mUserIdToVerificationData[userId] = { email, code, attempts, now };
 	mTimeQueue.push_back({ userId, now }); // Timestamp queue
+
+	return code;
 }
 
-bool Verify::RemoveUserLocked(tUserId userId)
+void Verify::RemoveUserLocked(tUserId userId)
 {
-	if (!IsSubmittedLocked(userId)) return false;
-
 	RemoveUserFromQueueLocked(userId);
 	mUserIdToVerificationData.erase(userId); // Remove user from pending verification list;
-	return true;
 }
 
 bool Verify::RemoveUser(tUserId userId)
 {
 	std::lock_guard<std::mutex> lock(mMutex);
-	return RemoveUserLocked(userId);
+	if (!FindUserDataLocked(userId)) return false;
+	// TODO: do we need to check for queue existance aswell as map existance?
+
+	RemoveUserLocked(userId);
+	return true;
 }
 
 bool Verify::RemoveUserFromQueueLocked(tUserId userId)

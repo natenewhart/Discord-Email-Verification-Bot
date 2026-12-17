@@ -46,7 +46,6 @@ private:
 	using tUserId = uint64_t; // Integer type wrapper for user IDs
 	struct UserData
 	{
-		//std::string email; // TODO: is this needed
 		std::string email;
 		std::string verificationCode;
 		int confirmationAttempts = 0;
@@ -59,14 +58,10 @@ private:
 	};
 
 public:
-	Verify() = default;
-
-	SubmissionResult SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email); // Store user data and create std::expected verification code; on failure return Result struct with relevant failure information.
+	SubmissionResult   SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email); // Store user data and create std::expected verification code; on failure return Result struct with relevant failure information.
 	ConfirmationResult ConfirmUser(tUserId userId, const std::string& code); // Check if the provided code is correct and return true if passed
 	
-	std::string GetVerificationCode(tUserId userId); // Get the verification code tied to userId
-
-	/* Domain Safety Checking
+	/* Domain Safety Checking Functions:
 	* validDomains vector is not checked inside submit user so the Verify object requires you to have done this safety check yourself.
 	*
 	* NormalizeAndValidateDomainList:
@@ -81,17 +76,17 @@ public:
 	static bool IsValidEmailFormat(std::string_view email); // one '@', valid username, valid domain format; no allowed-list check
 
 	// Clean Up
-	bool RemoveUser(tUserId userId); // Remove user return true if user is removed
+	bool RemoveUser(tUserId userId); // Remove user return true if user is removed / exists before removal
 
 private:
-	bool IsSubmittedLocked(tUserId userId); // Has user been submitted but not confirmed [not thread safe]
+	UserData* FindUserDataLocked(tUserId userId); // Return user data or nullptr if the user doesn't exist
 	std::string GenerateRandomCode();
 
-	void AddUserLocked(tUserId userId, const std::string& email); // Overwrite and add user
+	std::string AddUserLocked(tUserId userId, const std::string& email); // Add user and return their verification code string
 
 	void RemoveExpiredSubmissionsLocked(); // Remove all users who have been in the system longer than allowed lifetime 
 	
-	bool RemoveUserLocked(tUserId userId);          // Remove user return true if user is removed
+	void RemoveUserLocked(tUserId userId);          // Remove user, doesn't check if the user exists or not
 	bool RemoveUserFromQueueLocked(tUserId userId); // Remove user from queue
 
 	static std::expected<void, SubmissionError> VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email);
@@ -108,7 +103,7 @@ private:
 	static constexpr size_t scMaxDomainLabelLength   = 63;  // Maximum length of labels between each "." in domain (e.g. @domain.edu.com)
 public:
 	static constexpr size_t scMaxDomainLength = 253; // Maximum length of whole domain
-	static constexpr size_t scMaxEmailLength = 254; // Practical email length limit
+	static constexpr size_t scMaxEmailLength  = 254; // Practical email length limit
 
 	static constexpr size_t scCodeLength = 6; // Length of hexadecimal verification code (must be in range [1, 15])
 	static constexpr size_t scMaxConfirmationAttempts = 5;
@@ -120,5 +115,4 @@ private:
 	std::unordered_map<tUserId, UserData> mUserIdToVerificationData; // Maps user IDs to their verification data
 	std::deque<QueueEntry> mTimeQueue; // Queue to track the order of user submissions for verification
 	std::mutex mMutex;
-
 };

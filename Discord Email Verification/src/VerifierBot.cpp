@@ -542,7 +542,7 @@ void VerifierBot::ReplyVerifierSubmitFail(const dpp::slashcommand_t& event, cons
 		break;
 	case Verify::SubmissionErrorCode::CooldownFailure:
 	{
-		auto readyAt = std::chrono::system_clock::now() + *result.cooldownDuration;
+		auto readyAt  = std::chrono::system_clock::now() + *result.cooldownDuration;
 		auto unixTime = std::chrono::duration_cast<std::chrono::seconds>(readyAt.time_since_epoch()).count();
 		msg = std::format("You're doing that too fast. Please try again <t:{}:R>.", unixTime);
 		break;

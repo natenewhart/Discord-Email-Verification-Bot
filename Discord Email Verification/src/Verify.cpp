@@ -3,6 +3,7 @@
 #include <format>
 #include <print>
 #include <random>
+#include <algorithm>
 
 #include "StringUtils.h"
 

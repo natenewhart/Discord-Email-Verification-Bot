@@ -16,6 +16,7 @@ using json = nlohmann::json; // TODO: possibly remove this and clean up file
 
 class GuildRegistry
 {
+	// ----------------- Objects & Types -----------------
 public:
 	struct Config // Per guild configuration variables
 	{
@@ -39,9 +40,9 @@ public:
 	*  On failure return ConfigError object with error code + error detail */
 	using ConfigResult = std::expected<ConfigPtr, ConfigError>;
 
-
+	// ----------------- Guild Registry Implementation -----------------
 public:
-	GuildRegistry();
+	GuildRegistry(); // Load guild json from file, handle errors, and validate json for corruption.
 
 	bool DoesGuildExist(dpp::snowflake id) const; // Check if guild exists in map
 	ConfigPtr Find(dpp::snowflake guildId) const; // Find and return guild data given inputted guild id, if not present return nullptr

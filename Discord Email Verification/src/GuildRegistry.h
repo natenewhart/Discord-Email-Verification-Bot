@@ -48,9 +48,9 @@ public:
 	ConfigPtr Find(dpp::snowflake guildId) const; // Find and return guild data given inputted guild id, if not present return nullptr
 	std::unordered_map<dpp::snowflake, ConfigPtr> GetAll() const;
 	
-	std::expected<void, ConfigError> DeleteConfig(dpp::snowflake id);                       // Delete guild config from map and disk
-	ConfigResult CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create); // Create new guild config; only runs if guild doesn't exist
-	ConfigResult UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit);   // Edit config values given edit function; will not run if guild doesn't exist
+	std::expected<void, ConfigError> DeleteConfig(dpp::snowflake id);                       // Delete guild config from map and disk. Can only run if guild exists before hand
+	ConfigResult CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create); // Create new guild config. Doesn't check for guild existance before hand
+	ConfigResult UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit);   // Edit config values given edit function. Will return error if guild doesn't exist when you call this
 
 private:
 	// NOT DISK THREAD SAFE: use json mutex before calling for both
@@ -59,7 +59,7 @@ private:
 
 private:
 	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;
-	mutable std::mutex mMapMutex;  // Lock when accessing mGuildIdToConfigMap
-	mutable std::mutex mJsonMutex; // Lock when reading and writing to json file
+	mutable std::mutex mMapMutex;         // Lock when read/writing from the unordered map
+	mutable std::mutex mConfigWriteMutex; // Lock when reading and writing to json file AND config map
 };
 

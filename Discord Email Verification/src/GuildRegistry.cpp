@@ -138,7 +138,7 @@ static std::unexpected<GuildRegistry::ConfigError> readErrorCodeToEditFailure(co
 
 std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp::snowflake id)
 {
-    std::lock_guard<std::mutex> jsonLock(mJsonMutex);
+    std::lock_guard<std::mutex> jsonLock(mConfigWriteMutex);
     // TODO: do we need to wrap this whole function in a map lock because the map can change existance states during this function...
     if (!DoesGuildExist(id)) return failConfig(ConfigErrorCode::GuildNotFound);
 
@@ -166,13 +166,13 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
 
 GuildRegistry::ConfigResult GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
 {
-    std::lock_guard<std::mutex> jsonLock(mJsonMutex);
+    std::lock_guard<std::mutex> jsonLock(mConfigWriteMutex);
     return EditConfig(id, create);
 }
 
 GuildRegistry::ConfigResult GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
-    std::lock_guard<std::mutex> jsonLock(mJsonMutex);
+    std::lock_guard<std::mutex> jsonLock(mConfigWriteMutex);
 	if (!DoesGuildExist(id)) return failConfig(ConfigErrorCode::GuildNotFound);
 
 	return EditConfig(id, edit);

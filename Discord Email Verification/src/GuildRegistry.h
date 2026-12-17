@@ -36,8 +36,7 @@ public:
 	};
 	/* Expected value for CreateConfig, UpdateConfig return types
 	*  Returns a shared ptr to updated Config data on success
-	*  On failure return ConfigError object with error code + error detail
-	*/
+	*  On failure return ConfigError object with error code + error detail */
 	using ConfigResult = std::expected<ConfigPtr, ConfigError>;
 
 
@@ -52,7 +51,7 @@ public:
 	ConfigResult UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit);   // Edit config values given edit function; will not run if guild doesn't exist
 
 private:
-	// NOT DISK THREAD SAFE: use json mutex before calling
+	// NOT DISK THREAD SAFE: use json mutex before calling for both
 	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
 	bool WriteToConfigFile(const json& configJson) const; // Write json file updates to disk
 

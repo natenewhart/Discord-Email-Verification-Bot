@@ -45,9 +45,6 @@ Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& vali
 			auto remaining = std::chrono::ceil<std::chrono::seconds>(scSubmissionCooldown - elapsed);
 			return failSubmit({ SubmissionErrorCode::CooldownFailure, remaining }); // Cooldown failure
 		}
-		//TODO: we don't actually need to remove the user before if add user is going to do an overwrite
-		// This is only needed if we don't want a second entry into the time queue.
-		RemoveUserLocked(userId); // Overwrite user when they double submit
 	}
 	return AddUserLocked(userId, email); // Add user and return their verification code
 }
@@ -107,8 +104,14 @@ void Verify::RemoveExpiredSubmissionsLocked()
 	while (!mTimeQueue.empty() &&
 		   now - mTimeQueue.front().timestamp > scVerificationLifetime)
 	{
-		mUserIdToVerificationData.erase(mTimeQueue.front().userId);
-		mTimeQueue.pop_front();
+		tUserId id = mTimeQueue.front().userId;
+		const auto* userData = FindUserDataLocked(id);
+		if (userData && // If the user exists and the timestamps match then delete the user from map
+			userData->timestamp == mTimeQueue.front().timestamp)
+		{
+			mUserIdToVerificationData.erase(id); // Erase from map
+		}
+		mTimeQueue.pop_front(); // Remove from queue if user isn't existant or if timestamps don't match
 	}
 }
 
@@ -118,14 +121,13 @@ std::string Verify::AddUserLocked(tUserId userId, const std::string& email)
 	auto now  = std::chrono::steady_clock::now();
 	int attempts = 0;
 	mUserIdToVerificationData[userId] = { email, code, attempts, now };
-	mTimeQueue.push_back({ userId, now }); // Timestamp queue
+	mTimeQueue.push_back({ userId, now });
 
 	return code;
 }
 
 void Verify::RemoveUserLocked(tUserId userId)
 {
-	RemoveUserFromQueueLocked(userId);
 	mUserIdToVerificationData.erase(userId); // Remove user from pending verification list;
 }
 
@@ -133,23 +135,8 @@ bool Verify::RemoveUser(tUserId userId)
 {
 	std::lock_guard<std::mutex> lock(mMutex);
 	if (!FindUserDataLocked(userId)) return false;
-	// TODO: do we need to check for queue existance aswell as map existance?
-
 	RemoveUserLocked(userId);
 	return true;
-}
-
-bool Verify::RemoveUserFromQueueLocked(tUserId userId)
-{
-	for (auto it = mTimeQueue.begin(); it != mTimeQueue.end(); it++)
-	{
-		if (it->userId == userId)
-		{
-			mTimeQueue.erase(it);
-			return true;
-		}
-	}
-	return false;
 }
 
 bool Verify::IsValidEmailFormat(std::string_view email) // Validate an email based on ruleset

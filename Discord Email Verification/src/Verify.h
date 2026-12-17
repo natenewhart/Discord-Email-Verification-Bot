@@ -85,9 +85,7 @@ private:
 	std::string AddUserLocked(tUserId userId, const std::string& email); // Add user and return their verification code string
 
 	void RemoveExpiredSubmissionsLocked(); // Remove all users who have been in the system longer than allowed lifetime 
-	
 	void RemoveUserLocked(tUserId userId);          // Remove user, doesn't check if the user exists or not
-	bool RemoveUserFromQueueLocked(tUserId userId); // Remove user from queue
 
 	static std::expected<void, SubmissionError> VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email);
 	static bool IsValidUsername(std::string_view username); // Checks if the username is valid based on safety ruleset

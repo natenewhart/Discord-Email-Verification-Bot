@@ -104,12 +104,13 @@ void Verify::RemoveExpiredSubmissionsLocked()
 	while (!mTimeQueue.empty() &&
 		   now - mTimeQueue.front().timestamp > scVerificationLifetime)
 	{
-		tUserId id = mTimeQueue.front().userId;
-		const auto* userData = FindUserDataLocked(id);
+		const auto& front    = mTimeQueue.front();
+		const auto* userData = FindUserDataLocked(front.userId);
+
 		if (userData && // If the user exists and the timestamps match then delete the user from map
-			userData->timestamp == mTimeQueue.front().timestamp)
+			userData->timestamp == front.timestamp)
 		{
-			mUserIdToVerificationData.erase(id); // Erase from map
+			mUserIdToVerificationData.erase(front.userId); // Erase from map
 		}
 		mTimeQueue.pop_front(); // Remove from queue if user isn't existant or if timestamps don't match
 	}

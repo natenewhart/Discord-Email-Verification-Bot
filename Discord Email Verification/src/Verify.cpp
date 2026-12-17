@@ -211,7 +211,7 @@ std::expected<std::vector<std::string>, std::string> Verify::NormalizeAndValidat
 
 	std::vector<std::string> normalizedDomainList;
 	normalizedDomainList.reserve(rawDomains.size());
-	for (auto domain : rawDomains)
+	for (const std::string& domain : rawDomains)
 	{
 		auto normDomain = NormalizeAndValidateDomain(domain);
 		if (!normDomain)

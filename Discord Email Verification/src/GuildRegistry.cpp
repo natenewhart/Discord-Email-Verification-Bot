@@ -100,7 +100,7 @@ It can only tell you the state of the map during the lock, after you have checke
 If you want to read the config data us .Find() method instead, which returns a pointer to the config data if it exists or nullptr if it doesn't. */
 bool GuildRegistry::DoesGuildExist(dpp::snowflake id) const
 {
-    std::lock_guard<std::mutex> mapLock(mMapMutex);
+    std::lock_guard<std::mutex> lock(mMapMutex);
     if (mGuildIdToConfigMap.find(id) == mGuildIdToConfigMap.end())
         return false;
 
@@ -138,7 +138,7 @@ static std::unexpected<GuildRegistry::ConfigError> readErrorCodeToEditFailure(co
 
 std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp::snowflake id)
 {
-    std::lock_guard<std::mutex> jsonLock(mConfigWriteMutex);
+    std::lock_guard<std::mutex> configLock(mConfigWriteMutex);
     // TODO: do we need to wrap this whole function in a map lock because the map can change existance states during this function...
     if (!DoesGuildExist(id)) return failConfig(ConfigErrorCode::GuildNotFound);
 
@@ -166,13 +166,13 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
 
 GuildRegistry::ConfigResult GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
 {
-    std::lock_guard<std::mutex> jsonLock(mConfigWriteMutex);
+    std::lock_guard<std::mutex> lock(mConfigWriteMutex);
     return EditConfig(id, create);
 }
 
 GuildRegistry::ConfigResult GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
-    std::lock_guard<std::mutex> jsonLock(mConfigWriteMutex);
+    std::lock_guard<std::mutex> lock(mConfigWriteMutex);
 	if (!DoesGuildExist(id)) return failConfig(ConfigErrorCode::GuildNotFound);
 
 	return EditConfig(id, edit);
@@ -204,8 +204,8 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
         ConfigPtr configPtr = configPtrFromJson(guild);                                           // Construct config object with new json values
         if (!WriteToConfigFile(configJson)) return failConfig(ConfigErrorCode::FileWriteFailure); // Write to disk
 
-        std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
-		mGuildIdToConfigMap[id] = configPtr;            // Note: this acts as an insert OR overwrite depending on previous existance of that guild
+        std::lock_guard<std::mutex> lock(mMapMutex); // Lock for pointer swap
+		mGuildIdToConfigMap[id] = configPtr;         // Note: this acts as an insert OR overwrite depending on previous existance of that guild
         return configPtr;
     }
     catch (...)

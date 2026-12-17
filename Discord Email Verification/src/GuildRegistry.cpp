@@ -61,7 +61,7 @@ GuildRegistry::GuildRegistry()
     {
         try // Try-catch around validateAndCleanGuild so .at() failures get skipped and not thrown out of constructor
         {
-#ifndef NDEBUG // DEBUG ONLY: skip guilds with "_" infront. In release mode these guilds will be skipped using normal error message instead
+#ifndef NDEBUG // DEBUG ONLY: skip guilds with "_" infront. In release mode these guilds will be skipped aswell but through error message instead
             if (!guildId.empty() && guildId.front() == '_') // Skip guilds with '_' infront
             {
                 std::cerr << "Skipping guild " << guildId << " (guilds with '_' prefix skipped): " << std::endl;
@@ -95,11 +95,9 @@ GuildRegistry::GuildRegistry()
 
 // --------------------------- Public Members ---------------------------
 
-/*
-* Note: This is a race prone function if used publicly.
+/*  Note: This is a race prone function if used publicly.
 It can only tell you the state of the map during the lock, after you have checked this its state could've changed.
-If you want to read the config data us .Find() method instead, which returns a pointer to the config data if it exists or nullptr if it doesn't.
-*/
+If you want to read the config data us .Find() method instead, which returns a pointer to the config data if it exists or nullptr if it doesn't. */
 bool GuildRegistry::DoesGuildExist(dpp::snowflake id) const
 {
     std::lock_guard<std::mutex> mapLock(mMapMutex);
@@ -116,7 +114,7 @@ GuildRegistry::ConfigPtr GuildRegistry::Find(dpp::snowflake guildId) const
     if (it != mGuildIdToConfigMap.end())
         return it->second;
 
-	return nullptr; // Fallback if guildId not found
+	return nullptr; // Fallback if guild doesn't exist in map
 }
 
 std::unordered_map<dpp::snowflake, GuildRegistry::ConfigPtr> GuildRegistry::GetAll() const
@@ -141,6 +139,7 @@ static std::unexpected<GuildRegistry::ConfigError> readErrorCodeToEditFailure(co
 std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp::snowflake id)
 {
     std::lock_guard<std::mutex> jsonLock(mJsonMutex);
+    // TODO: do we need to wrap this whole function in a map lock because the map can change existance states during this function...
     if (!DoesGuildExist(id)) return failConfig(ConfigErrorCode::GuildNotFound);
 
     try
@@ -151,7 +150,7 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
 
         auto& configJson = *configResult;
 
-        configJson.at(ConfigKeys::cGuilds).erase(std::to_string(static_cast<uint64_t>(id))); // Remove guild from json
+        configJson.at(ConfigKeys::cGuilds).erase(std::to_string(static_cast<uint64_t>(id)));       // Remove guild from json
         if (!WriteToConfigFile(configJson)) return failConfig(ConfigErrorCode::FileWriteFailure);  // Write to disk
 
         std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
@@ -206,7 +205,7 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
         if (!WriteToConfigFile(configJson)) return failConfig(ConfigErrorCode::FileWriteFailure); // Write to disk
 
         std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
-		mGuildIdToConfigMap[id] = configPtr; // Note: this acts as an insert if the guild doesn't exist before calling this function
+		mGuildIdToConfigMap[id] = configPtr; // Note: this acts as an insert OR overwrite depending on previous existance of that guild
         return configPtr;
     }
     catch (...)

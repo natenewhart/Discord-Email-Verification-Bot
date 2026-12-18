@@ -151,7 +151,7 @@ dpp::slashcommand VerifierBot::BuildSetupCommand() const
 	{
 		return sub
 			.add_option(dpp::command_option(dpp::co_role, std::string(CommandNames::Setup::Option::cRole), "Role given after verifying", true))
-			.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Setup::Option::cDomains), "Allowed domains, comma separated (e.g. school.edu,uni.edu)", true)
+			.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Setup::Option::cDomains), "Allowed domains, comma separated (e.g. school.edu,uni.edu)", false)
 						.set_min_length(cMinDomainsInputLength)
 						.set_max_length(cMaxDomainsInputLength));
 	};
@@ -176,7 +176,7 @@ dpp::slashcommand VerifierBot::BuildConfigCommand() const
 	config.add_option(dpp::command_option(dpp::co_sub_command, std::string(CommandNames::Config::cRole), "Change the verified role")
 					  .add_option(dpp::command_option(dpp::co_role, std::string(CommandNames::Config::Option::cRole), "New verified role", true)));
 	config.add_option(dpp::command_option(dpp::co_sub_command, std::string(CommandNames::Config::cDomains), "Change the allowed email domains")
-					  .add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Config::Option::cDomains), "Comma separated", true)
+					  .add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Config::Option::cDomains), "Comma separated", false)
 								  .set_min_length(cMinDomainsInputLength)
 								  .set_max_length(cMaxDomainsInputLength)));
 	config.add_option(dpp::command_option(dpp::co_sub_command, std::string(CommandNames::Config::cShow), "Show the current settings"));

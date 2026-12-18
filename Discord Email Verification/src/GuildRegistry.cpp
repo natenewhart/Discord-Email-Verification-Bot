@@ -139,7 +139,6 @@ static std::unexpected<GuildRegistry::ConfigError> readErrorCodeToEditFailure(co
 std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp::snowflake id)
 {
     std::lock_guard<std::mutex> configLock(mConfigWriteMutex);
-    // TODO: do we need to wrap this whole function in a map lock because the map can change existance states during this function...
     if (!DoesGuildExist(id)) return failConfig(ConfigErrorCode::GuildNotFound);
 
     try

@@ -58,6 +58,7 @@ Verify::ConfirmationResult Verify::ConfirmUser(tUserId userId, const std::string
 	UserData* userData = FindUserDataLocked(userId);
 	if (!userData) return failConfirm(ConfirmationErrorCode::UserNotFound); // User is not in system so fail
 
+	// Normalize user inputted code
 	std::string normCode = StringUtils::toUpper(code);
 	normCode = StringUtils::trimString(std::move(normCode));
 	if (userData->verificationCode == normCode)

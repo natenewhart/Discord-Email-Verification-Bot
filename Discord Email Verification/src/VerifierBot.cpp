@@ -3,6 +3,8 @@
 #include <vector>
 #include <string>
 #include <sstream>
+#include <algorithm>
+
 #include "ConfigKeys.h"
 #include "CommandNames.h"
 #include "StringUtils.h"
@@ -10,6 +12,9 @@
 // Discord input limits for the domains list option
 static constexpr int64_t cMinDomainsInputLength = 3;   // shortest valid domain: a.b
 static constexpr int64_t cMaxDomainsInputLength = 500; // roughly 20 domains
+
+// -------------- Forward Declarations --------------
+static std::vector<std::string> parseDomains(const std::string& domains);
 
 VerifierBot::VerifierBot()
 	: mBot(Env::getVar("BOT_TOKEN"))
@@ -141,29 +146,32 @@ static void setGuildJsonSMTPMembers(json& guild, const SMTPInput& smtp)
 
 // ---- ----
 
+static dpp::command_option& addRoleOption(dpp::command_option& sub)
+{
+	return sub.add_option(dpp::command_option(dpp::co_role, std::string(CommandNames::Setup::Option::cRole), "Role given after verifying", true));
+}
+static dpp::command_option& addDomainsOption(dpp::command_option& sub)
+{
+	return sub.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Setup::Option::cDomains), "Allowed domains, comma separated (e.g. school.edu,uni.edu)", false)
+				.set_min_length(cMinDomainsInputLength)
+				.set_max_length(cMaxDomainsInputLength));
+}
+
 dpp::slashcommand VerifierBot::BuildSetupCommand() const
 {
 	dpp::slashcommand setup(std::string(CommandNames::cSetup), "Set up the bot for this server", mBot.me.id);
 	setup.set_default_permissions(dpp::p_administrator).set_dm_permission(false); // Default admin permissions
 
-	// Options every setup command must take
-	auto addShared = [](dpp::command_option& sub) -> dpp::command_option&
-	{
-		return sub
-			.add_option(dpp::command_option(dpp::co_role, std::string(CommandNames::Setup::Option::cRole), "Role given after verifying", true))
-			.add_option(dpp::command_option(dpp::co_string, std::string(CommandNames::Setup::Option::cDomains), "Allowed domains, comma separated (e.g. school.edu,uni.edu)", false)
-						.set_min_length(cMinDomainsInputLength)
-						.set_max_length(cMaxDomainsInputLength));
-	};
-
 	// /setup console
 	dpp::command_option console(dpp::co_sub_command, std::string(CommandNames::Setup::cConsole), "Print codes to the bot console (testing)");
-	addShared(console);
+	addRoleOption(console);
+	addDomainsOption(console);
 
 	// /setup smtp
 	dpp::command_option smtp(dpp::co_sub_command, std::string(CommandNames::Setup::cSmtp), "Send codes by email over SMTP");
-	addShared(smtp);
+	addRoleOption(smtp);
 	addSMTPCommandOptions(smtp, true);
+	addDomainsOption(smtp);
 
 	setup.add_option(console).add_option(smtp);
 	return setup;
@@ -257,6 +265,27 @@ void VerifierBot::HandleHelp(const dpp::slashcommand_t& event)
 	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 }
 
+// ------ Sub Option Checker Helper ------
+
+// Find and optionally return the value of a command sub option
+template <typename T>
+static std::optional<T> findSubOption(const dpp::command_data_option& subCommand, std::string_view name) // Find and optionally return the option of a discord subcommand
+{
+	auto it = std::ranges::find(subCommand.options, name, &dpp::command_data_option::name);
+	if (it == subCommand.options.end()) return std::nullopt;
+	
+	return std::get<T>(it->value); // option was filled in
+}
+
+static std::vector<std::string> getAndParseDomainsList(const dpp::command_data_option& subCommand)
+{
+	if (auto domains = findSubOption<std::string>(subCommand, CommandNames::Setup::Option::cDomains)) // Reassign domain list if the user chose this option
+		return parseDomains(*domains);
+	return {};
+}
+
+// ------ ------
+
 void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 {
 	if (!RequireAdminReply(event)) return; // User admin check and bot reply
@@ -265,11 +294,9 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	dpp::command_interaction cmd = event.command.get_command_interaction();
 	auto& sub = cmd.options[0];   // the sub command they picked
 
-	//// TODO: add checks for valid input index numbers (using number is unsafe for now)
-	dpp::snowflake roleId  = sub.get_value<dpp::snowflake>(0);
-	std::string    domains = sub.get_value<std::string>(1);
+	dpp::snowflake roleId = *findSubOption<dpp::snowflake>(sub, CommandNames::Setup::Option::cRole); // This is a required command so dereferencing is safe here
+	std::vector<std::string> domainList = getAndParseDomainsList(sub);
 
-	std::vector<std::string> domainList = ParseDomains(domains);
 	auto setBaseFields = [&domainList, &roleId](json& guild) // Guild fields which are set for all mailer implementations
 	{
 		guild[ConfigKeys::cVerifiedRoleId] = std::to_string(static_cast<uint64_t>(roleId));
@@ -314,10 +341,10 @@ void VerifierBot::HandleSetup(const dpp::slashcommand_t& event)
 	if (ReplyIfConfigFailed(event, results)) return;
 
 	const auto& guildPtr = *results; // Most recently updated configPtr
-	std::string msg = "**Set up with " + std::move(guildPtr->mailer->GetTypeStr()) + " mode.**\n"
-		+ "Verified role: <@&" + guildPtr->verifiedRoleId.str() + ">\n"
-		+ "Allowed domains: " + StringUtils::joinStrings(guildPtr->domains)
-		+ mailerDetails;
+	auto domains = StringUtils::joinStrings(guildPtr->domains);
+	auto msg = std::format("**Set up in {} mode.**\nVerified role: <@&{}>\nAllowed domains: {}\n{}",
+		guildPtr->mailer->GetTypeStr(), guildPtr->verifiedRoleId.str(),
+		domains.empty() ? "Any" : domains, mailerDetails);
 
 	if (replacingExisting) // If doing an overwrite setup warns the user
 	{
@@ -351,11 +378,18 @@ void VerifierBot::HandleConfigRole(const dpp::slashcommand_t& event, dpp::comman
 
 void VerifierBot::HandleConfigDomains(const dpp::slashcommand_t& event, dpp::command_data_option& sub)
 {
-	std::vector<std::string> domainList = ParseDomains(sub.get_value<std::string>(0)); // Split "a.com, b.com" into a trimmed list, skipping empty entries
+	std::vector<std::string> domainList = getAndParseDomainsList(sub);
 	auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [&domainList](json& guild) {guild.at(ConfigKeys::cAllowedDomains) = domainList; });
 	if (ReplyIfConfigFailed(event, results)) return;
+
+	if (domainList.empty())
+	{
+		event.reply(dpp::message("Domain restriction removed. Any email address can now be used to verify.")
+			.set_flags(dpp::m_ephemeral));
+		return;
+	}
 	event.reply(dpp::message("Allowed domains set to: " + StringUtils::joinStrings(results.value()->domains))
-				 .set_flags(dpp::m_ephemeral));
+		.set_flags(dpp::m_ephemeral));
 }
 
 void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::command_data_option& sub, const GuildRegistry::ConfigPtr& guildPtr)
@@ -607,7 +641,7 @@ void VerifierBot::AddVerifiedRoleAndReply(const dpp::slashcommand_t& event, cons
 
 // ------------------- Helpers -------------------
 
-std::vector<std::string> VerifierBot::ParseDomains(const std::string& domains)
+static std::vector<std::string> parseDomains(const std::string& domains)
 {
 	std::vector<std::string> domainList;
 	std::stringstream input(domains);

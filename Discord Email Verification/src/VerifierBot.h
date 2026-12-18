@@ -59,7 +59,6 @@ private:
 
     // ---------------- Shared helpers ----------------
 	static bool RequireAdminReply(const dpp::slashcommand_t& event); // Check if user has admin perms and send reply if not (return false if not admin)
-	static std::vector<std::string> ParseDomains(const std::string& domains);
 	static Mailer::Email ConstructEmail(std::string to, std::string_view code);
 
 private:

@@ -77,7 +77,6 @@ namespace Mailer
 		{
 			return sendFail(SendErrorCode::UserError, "Invalid recipient address: " + message.to);
 		}
-
 		try // Everything below is server/config
 		{
 			MessageAddress from(mUsername, mDisplayName);

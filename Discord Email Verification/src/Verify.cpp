@@ -26,11 +26,11 @@ static std::unexpected<Verify::ConfirmationError> failConfirm(Verify::Confirmati
 }
 
 // ------------------------------ Main Public Functions ------------------------------
-Verify::SubmissionResult Verify::SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email)
+Verify::SubmissionResult Verify::SubmitUser(tUserId userId, std::string email, const std::vector<std::string>& validDomains)
 {
 	// Validate email first
 	email = StringUtils::trimString(std::move(email));
-	auto emailResults = VerifyEmail(validDomains, email);
+	auto emailResults = VerifyEmail(email, validDomains);
 	if (!emailResults) return std::unexpected(emailResults.error()); // Return error value from email verification
 
 	// Lock and remove expired submissions
@@ -152,13 +152,16 @@ bool Verify::IsValidEmailFormat(std::string_view email) // Validate an email bas
 
 	if (!IsValidUsername(email.substr(0, split))) return false;
 
-	return IsValidDomain(StringUtils::toLower(std::string(email.substr(split + 1))));
+	auto normDomain = NormalizeAndValidateDomain(std::string(email.substr(split + 1)));
+	return normDomain.has_value(); // Validate normalized domain
 }
 
-std::expected<void, Verify::SubmissionError> Verify::VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email)
+std::expected<void, Verify::SubmissionError> Verify::VerifyEmail(std::string_view email, const std::vector<std::string>& validDomains)
 {
 	if (!IsValidEmailFormat(email))
 		return failSubmit(SubmissionErrorCode::NameError);
+
+	if (validDomains.empty()) return {}; // No domain restriction configured and domain format already checked in IsValidEmailFormat
 
 	std::string domain = StringUtils::toLower(std::string(email.substr(email.find('@') + 1))); // Safe: format check guarantees one '@'
 	if (!IsAllowedDomain(validDomains, domain)) // Verify that domain is in validDomains
@@ -227,7 +230,7 @@ std::string Verify::NormalizeDomain(std::string domain)
 
 	// Forgive common admin typos: "@ucsb.edu" and "ucsb.edu."
 	if (!domain.empty() && domain.front() == '@') domain.erase(0, 1);
-	if (!domain.empty() && domain.back() == '.') domain.pop_back();
+	if (!domain.empty() && domain.back () == '.') domain.pop_back();
 
 	return StringUtils::toLower(domain);
 }

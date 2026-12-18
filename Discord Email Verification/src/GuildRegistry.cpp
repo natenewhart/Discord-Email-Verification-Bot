@@ -367,12 +367,16 @@ static const std::string& trimJsonField(json& obj, std::string_view key) // Trim
 static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id, json& guild)
 {
     // Parse Allowed Domains
-    auto& rawDomains = guild.at(ConfigKeys::cAllowedDomains);
-    auto allowedDomains = Verify::NormalizeAndValidateDomainList(rawDomains.get<std::vector<std::string>>());
-    if (!allowedDomains)
-        return std::unexpected(allowedDomains.error());
+    auto& allowedDomainsJson = guild.at(ConfigKeys::cAllowedDomains);
+    auto rawDomains          = allowedDomainsJson.get<std::vector<std::string>>();
+    if (!rawDomains.empty())
+    {
+        auto normalizedDomains = Verify::NormalizeAndValidateDomainList(rawDomains);
+        if (!normalizedDomains)
+            return std::unexpected(normalizedDomains.error());
 
-    rawDomains = std::move(*allowedDomains); // Store the normalized version to json
+        allowedDomainsJson = std::move(*normalizedDomains); // Store the normalized version to json
+    }
 
     // Parse Verified role
     const auto& verifiedId = trimJsonField(guild, ConfigKeys::cVerifiedRoleId);

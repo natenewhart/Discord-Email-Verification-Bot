@@ -486,7 +486,7 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 		return;
 	}
 
-	auto codeResults = mVerifier.SubmitUser(guild->domains, userId, userEmail);
+	auto codeResults = mVerifier.SubmitUser(userId, userEmail, guild->domains);
 	if (!codeResults)
 	{
 		ReplyVerifierSubmitFail(event, codeResults.error(), guild->domains);

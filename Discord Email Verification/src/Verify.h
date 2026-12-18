@@ -58,7 +58,7 @@ private:
 	};
 
 public:
-	SubmissionResult   SubmitUser(const std::vector<std::string>& validDomains, tUserId userId, std::string email); // Store user data and create std::expected verification code; on failure return Result struct with relevant failure information.
+	SubmissionResult   SubmitUser(tUserId userId, std::string email, const std::vector<std::string>& validDomains = {}); // Store user data and create std::expected verification code; on failure return Result struct with relevant failure information.
 	ConfirmationResult ConfirmUser(tUserId userId, const std::string& code); // Check if the provided code is correct and return true if passed
 	
 	/* Domain Safety Checking Functions:
@@ -87,7 +87,7 @@ private:
 	void RemoveExpiredSubmissionsLocked(); // Remove all users who have been in the system longer than allowed lifetime 
 	void RemoveUserLocked(tUserId userId);          // Remove user, doesn't check if the user exists or not
 
-	static std::expected<void, SubmissionError> VerifyEmail(const std::vector<std::string>& validDomains, std::string_view email);
+	static std::expected<void, SubmissionError> VerifyEmail(std::string_view email, const std::vector<std::string>& validDomains = {});
 	static bool IsValidUsername(std::string_view username); // Checks if the username is valid based on safety ruleset
 	static bool IsAllowedDomain(const std::vector<std::string>& validDomains, std::string_view domain); // Checks if the inputted domain is on the list of validDomains
 

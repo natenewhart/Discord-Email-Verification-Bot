@@ -369,7 +369,7 @@ static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id,
     // Parse Allowed Domains
     auto& allowedDomainsJson = guild.at(ConfigKeys::cAllowedDomains);
     auto rawDomains          = allowedDomainsJson.get<std::vector<std::string>>();
-    if (!rawDomains.empty())
+    if (!rawDomains.empty()) // Account for possibly empty domains list
     {
         auto normalizedDomains = Verify::NormalizeAndValidateDomainList(rawDomains);
         if (!normalizedDomains)

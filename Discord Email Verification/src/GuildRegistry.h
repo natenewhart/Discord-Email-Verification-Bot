@@ -55,7 +55,7 @@ public:
 private:
 	// NOT DISK THREAD SAFE: use json mutex before calling for both
 	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
-	bool WriteToConfigFile(const json& configJson) const; // Write json file updates to disk
+	std::expected<void, std::string> WriteToConfigFile(const json& configJson) const;                               // Write json file updates to disk
 
 private:
 	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;

@@ -499,7 +499,7 @@ bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, const Gu
 
 	if (!failMsg.empty()) msg = failMsg + " " + msg; // Add any user specific failure message
 	// TODO: make sure errors that don't get printed to the bot on discord at least get printed to console. Look into this here...
-
+	
 	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 	return true;
 }

@@ -88,9 +88,11 @@ GuildRegistry::GuildRegistry()
             std::cerr << "Skipping guild " << guildId << " (bad guild entry): " << Exceptions::describe() << std::endl;
         }
     }
-
-    if (configJson != original && !WriteToConfigFile(configJson)) // Write all guild changes back to disk
-        std::cerr << "Warning: couldn't save cleaned config to disk" << std::endl;
+    if (configJson != original)
+    {
+        auto results = WriteToConfigFile(configJson);
+        if (!results) std::cerr << results.error() << std::endl;
+    }
 }
 
 // --------------------------- Public Members ---------------------------
@@ -150,7 +152,9 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
         auto& configJson = *configResult;
 
         configJson.at(ConfigKeys::cGuilds).erase(std::to_string(static_cast<uint64_t>(id)));       // Remove guild from json
-        if (!WriteToConfigFile(configJson)) return failConfig(ConfigErrorCode::FileWriteFailure);  // Write to disk
+
+        auto writeResults = WriteToConfigFile(configJson); // Write to disk
+        if (!writeResults) return failConfig(ConfigErrorCode::FileWriteFailure, writeResults.error());
 
         std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
         mGuildIdToConfigMap.erase(id); // Remove guild from map
@@ -200,8 +204,10 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
         auto guildResults = validateAndCleanGuild(id, guild); // Validate all inputted guild json values and clean
         if (!guildResults) return failConfig(ConfigErrorCode::GuildInvalidInput, std::move(guildResults.error()));
 
-        ConfigPtr configPtr = configPtrFromJson(guild);                                           // Construct config object with new json values
-        if (!WriteToConfigFile(configJson)) return failConfig(ConfigErrorCode::FileWriteFailure); // Write to disk
+        ConfigPtr configPtr = configPtrFromJson(guild);    // Construct config object with new json values
+
+        auto writeResults = WriteToConfigFile(configJson); // Write to disk
+        if (!writeResults) return failConfig(ConfigErrorCode::FileWriteFailure, writeResults.error());
 
         std::lock_guard<std::mutex> lock(mMapMutex); // Lock for pointer swap
 		mGuildIdToConfigMap[id] = configPtr;         // Note: this acts as an insert OR overwrite depending on previous existance of that guild
@@ -264,23 +270,32 @@ static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr)
     return dpp::snowflake(id);
 }
 
-bool GuildRegistry::WriteToConfigFile(const json& configJson) const 
+std::expected<void, std::string> GuildRegistry::WriteToConfigFile(const json& configJson) const 
 {
-    // TODO: write then swap with copy to avoid overwrite issues
-
-    // Lock jsonMutex before calling this function
-    std::string fileStr = configJson.dump(4) + '\n'; // Convert JSON data to string
-
-    std::ofstream outputFile(Env::getVar("CONFIG_FILE"), std::ios::binary);
-    if (!outputFile.is_open())
+    std::string fileStr;
+    try { fileStr = configJson.dump(4) + '\n'; } // Convert JSON data to string
+    catch (const json::exception& e)
     {
-        std::cerr << "Could not open file for writing!\n";
-        return false;
+        return std::unexpected(std::format("Failed to convert config to text: {}", e.what()));
     }
-    outputFile.write(fileStr.data(), fileStr.size());
 
+    std::string tempFileName = Env::getVar("CONFIG_FILE") + ".temp";
+    std::ofstream outputFile(tempFileName, std::ios::binary);
+    if (!outputFile.is_open()) return std::unexpected(std::format("Failed when trying to open '{}'.", tempFileName)); // Check that file open worked
+
+    outputFile.write(fileStr.data(), fileStr.size()); // Write to temp file
+    
     outputFile.close();
-    return outputFile.good();
+    if (!outputFile.good()) return std::unexpected("Failed during file write."); // Validate that file write was successful
+
+    std::filesystem::path temp   = tempFileName;
+    std::filesystem::path config = Env::getVar("CONFIG_FILE");
+
+    std::error_code errorCode;
+    std::filesystem::rename(temp, config, errorCode); // Swap temp file with fail
+    
+    if (errorCode) return std::unexpected("Failed on rename; " + errorCode.message());
+    return {};
 }
 
 // ===============================================================
@@ -295,6 +310,7 @@ bool GuildRegistry::WriteToConfigFile(const json& configJson) const
 // NOTE: function will return an empty json when the file is empty instead of an empty file failure
 static std::expected<json, ReadErrorCode> readConfigJson()
 {
+    //TODO: DONT MIX ERROR TYPES. this function throws and reports errors and it should only do 1 or the other of these things so make more verbose error handling so that the goal of this funciton is explicit
     std::filesystem::path filePath = Env::getVar("CONFIG_FILE"); 
 
     if (!std::filesystem::exists(filePath))
@@ -366,6 +382,8 @@ static const std::string& trimJsonField(json& obj, std::string_view key) // Trim
 
 static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id, json& guild)
 {
+    // TODO: parse the port for errors because as of right now it isn't parsed for errors
+
     // Parse Allowed Domains
     auto& allowedDomainsJson = guild.at(ConfigKeys::cAllowedDomains);
     auto rawDomains          = allowedDomainsJson.get<std::vector<std::string>>();

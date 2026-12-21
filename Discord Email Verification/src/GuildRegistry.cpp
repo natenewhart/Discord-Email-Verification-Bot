@@ -390,7 +390,7 @@ static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id,
     {
         const auto& username    = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cUsername);
         const auto& host        = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cHost);
-        const auto& password    = mailer.at(ConfigKeys::Mailer::SMTP::cPassword).get<std::string>(); // Don't trim password (leading and trailing white space leads to password failure
+        const auto& password    = mailer.at(ConfigKeys::Mailer::SMTP::cPassword).get_ref<const std::string&>(); // Don't trim password (leading and trailing white space leads to password failure
         const auto& displayName = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cDisplayName);
         
         // SMTP Checks

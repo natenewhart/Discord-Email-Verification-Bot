@@ -9,6 +9,9 @@
 .env.*
 *.env.*
 
+# temp
+*.temp
+
 # Let example env file pass gitignore
 !.env.example
 

@@ -471,7 +471,7 @@ std::string VerifierBot::DescribeConfigErrorCode(GuildRegistry::ConfigErrorCode 
 	case GuildRegistry::ConfigErrorCode::FileWriteFailure:
 		return "Couldn't save the settings file. Check the bot logs.";
 	case GuildRegistry::ConfigErrorCode::Exception:
-		return "Something went wrong with the settings. Check the bot logs.";
+		return "Something went wrong with the settings. Check the bot logs."; // TODO: if you let write to file throw then this needs to change to be less specific
 	case GuildRegistry::ConfigErrorCode::GuildInvalidInput:
 		return "The guild config data you inputted was invalid.";
 	case GuildRegistry::ConfigErrorCode::GuildNotFound:
@@ -489,14 +489,16 @@ bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, const Gu
 
 	std::string msg;
 	const auto& err = result.error();
-	if (err.code == GuildRegistry::ConfigErrorCode::GuildInvalidInput && !err.detail.empty())
-		msg = err.detail; // Validation messages are already user facing sentences
+
+	// TODO: why am i even splitting this up into 2 parts if the else part would also just add some extra detail to the message...
+	if (err.code == GuildRegistry::ConfigErrorCode::GuildInvalidInput && !err.detail.empty()) // Only give error messages that pertain to the user
+		msg = err.detail;
 	else
 		msg = err.detail.empty() ? DescribeConfigErrorCode(err.code)
 		: DescribeConfigErrorCode(err.code) + " (" + err.detail + ")";
 
-	if (!failMsg.empty()) msg = failMsg + " " + msg;
-
+	if (!failMsg.empty()) msg = failMsg + " " + msg; // Add any user specific failure message
+	// TODO: make sure errors that don't get printed to the bot on discord at least get printed to console. Look into this here...
 
 	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 	return true;

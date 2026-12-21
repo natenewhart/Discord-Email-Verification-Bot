@@ -510,8 +510,8 @@ void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, const Guil
 
 void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
 {
-	auto userId    = event.command.usr.id;
-	auto userEmail = std::get<std::string>(event.get_parameter(std::string(CommandNames::Verify::cEmail)));
+	const auto& userId    = event.command.usr.id;
+	const auto& userEmail = std::get<std::string>(event.get_parameter(std::string(CommandNames::Verify::cEmail)));
 
 	if (IsVerified(event.command.member, guild)) // Pass when user already has verified role
 	{

@@ -119,10 +119,10 @@ static SMTPInput parseSMTPInput(const dpp::command_data_option& sub, bool useDef
 	SMTPInput input;
 	for (const auto& opt : sub.options) // Iterate over possible sub options
 	{
-		if      (opt.name == CommandNames::SMTPOption::cHost)        input.host = std::get<std::string>(opt.value);
-		else if (opt.name == CommandNames::SMTPOption::cPort)        input.port = std::get<int64_t>(opt.value);
-		else if (opt.name == CommandNames::SMTPOption::cUsername)    input.username = std::get<std::string>(opt.value);
-		else if (opt.name == CommandNames::SMTPOption::cPassword)    input.password = std::get<std::string>(opt.value);
+		if      (opt.name == CommandNames::SMTPOption::cHost)        input.host        = std::get<std::string>(opt.value);
+		else if (opt.name == CommandNames::SMTPOption::cPort)        input.port        = std::get<int64_t>(opt.value);
+		else if (opt.name == CommandNames::SMTPOption::cUsername)    input.username    = std::get<std::string>(opt.value);
+		else if (opt.name == CommandNames::SMTPOption::cPassword)    input.password    = std::get<std::string>(opt.value);
 		else if (opt.name == CommandNames::SMTPOption::cDisplayName) input.displayName = std::get<std::string>(opt.value);
 	}
 	// Optional default setting
@@ -137,10 +137,10 @@ static void setGuildJsonSMTPMembers(json& guild, const SMTPInput& smtp)
 {
 	guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = Mailer::cSMTP;
 
-	if (smtp.host)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cHost] = *smtp.host;
-	if (smtp.port)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPort] = std::to_string(*smtp.port);
-	if (smtp.username)    guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cUsername] = *smtp.username;
-	if (smtp.password)    guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPassword] = *smtp.password;
+	if (smtp.host)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cHost]        = *smtp.host;
+	if (smtp.port)        guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPort]        = std::to_string(*smtp.port);
+	if (smtp.username)    guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cUsername]    = *smtp.username;
+	if (smtp.password)    guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cPassword]    = *smtp.password;
 	if (smtp.displayName) guild[ConfigKeys::cMailer][ConfigKeys::Mailer::SMTP::cDisplayName] = *smtp.displayName;
 }
 
@@ -513,7 +513,7 @@ void VerifierBot::ReplyConfigResult(const dpp::slashcommand_t& event, const Guil
 void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegistry::ConfigPtr& guild)
 {
 	const auto& userId    = event.command.usr.id;
-	const auto& userEmail = std::get<std::string>(event.get_parameter(std::string(CommandNames::Verify::cEmail)));
+	const auto userEmail  = std::get<std::string>(event.get_parameter(std::string(CommandNames::Verify::cEmail)));
 
 	if (IsVerified(event.command.member, guild)) // Pass when user already has verified role
 	{

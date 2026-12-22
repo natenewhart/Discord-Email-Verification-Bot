@@ -372,6 +372,18 @@ static bool isValidDisplayName(std::string_view name)
     return true;
 }
 
+static bool isValidSMTPPort(std::string_view portStr)
+{
+    auto port = convertJsonId(portStr); // Convert raw string to dpp::snowflake and validate
+    if (!port) return false;
+
+    for (uint64_t validPort : { 587, 465, 2525, 25 }) // Iterate over valid ports
+        if (port.value() == validPort)
+            return true;
+    
+    return false;
+}
+
 // Trim json object string helper
 static const std::string& trimJsonField(json& obj, std::string_view key) // Trim json field obj and return reference to string
 {
@@ -406,12 +418,15 @@ static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id,
     const auto& type = trimJsonField(mailer, ConfigKeys::Mailer::cType);
     if (type == Mailer::cSMTP)
     {
+        const auto& port        = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cPort);
         const auto& username    = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cUsername);
         const auto& host        = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cHost);
         const auto& password    = mailer.at(ConfigKeys::Mailer::SMTP::cPassword).get_ref<const std::string&>(); // Don't trim password (leading and trailing white space leads to password failure
         const auto& displayName = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cDisplayName);
         
-        // SMTP Checks
+        if (!isValidSMTPPort(port))
+            return std::unexpected("SMTP port '" + port + "' isn't supported. Use 587, 465, 2525 or 25. Most providers use 587.");
+        
         if (!Verify::IsValidEmailFormat(username)) // Use verify email rule set
             return std::unexpected("SMTP username '" + username + "' isn't a valid email address. It's used as the From address, e.g. bot@school.edu.");
 

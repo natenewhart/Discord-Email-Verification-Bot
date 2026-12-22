@@ -17,8 +17,8 @@
 #include "EnvLoader.h"
 #include "StringUtils.h"
 
-enum class ReadErrorCode { Missing, OpenFailed };
-static std::expected<json, ReadErrorCode> readConfigJson(); // Helper to read from file and save to json object with exception handling
+//enum class ReadErrorCode { Missing, OpenFailed };
+//static std::expected<json, ReadErrorCode> ReadConfigJson(); // Helper to read from file and save to json object with exception handling
 static std::unexpected<GuildRegistry::ConfigError> failConfig(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
 
 static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id, json& guild); // Guild Validation helper. Return void on success and error message on failure
@@ -29,8 +29,9 @@ static std::unique_ptr<const Mailer::IMailer> allocateMailer(const json& guildJs
 static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr); // Convert json string to id snowflake. This will return nullopt if the string can't be converted to usnigned int 64
 
 GuildRegistry::GuildRegistry()
+    : mConfigFileName(Env::getVar("CONFIG_FILE"))
 {
-    auto configResult = readConfigJson();
+    auto configResult = ReadConfigJson();
     if (!configResult)
     {
         switch (configResult.error())
@@ -39,7 +40,7 @@ GuildRegistry::GuildRegistry()
             throw std::runtime_error("Failed to load config file from disk");
 
         case ReadErrorCode::Missing:
-            std::cerr << "File '" << Env::getVar("CONFIG_FILE") << "' not found. Creating new file.\n";
+            std::cerr << "File '" << mConfigFileName << "' not found. Creating new file.\n";
             configResult = json::object(); // Set default value upon missing file failure
             break;
         }
@@ -50,7 +51,7 @@ GuildRegistry::GuildRegistry()
     if (!configJson.is_object()) // Overwrite bad json data (empty file), arrays, strings, numbers
     {
         configJson = json::object();
-        std::cerr << std::format("Config file '{}' has empty or bad data. Initializing empty json object.\n", Env::getVar("CONFIG_FILE"));
+        std::cerr << std::format("Config file '{}' has empty or bad data. Initializing empty json object.\n", mConfigFileName);
     }
     if (!configJson.contains(ConfigKeys::cGuilds) || !configJson.at(ConfigKeys::cGuilds).is_object())
     {
@@ -125,15 +126,15 @@ std::unordered_map<dpp::snowflake, GuildRegistry::ConfigPtr> GuildRegistry::GetA
     return mGuildIdToConfigMap;
 }
 
-static std::unexpected<GuildRegistry::ConfigError> readErrorCodeToEditFailure(const std::expected<json, ReadErrorCode>& configResult)
+static std::unexpected<GuildRegistry::ConfigError> readErrorCodeToEditFailure(const std::expected<json, GuildRegistry::ReadErrorCode>& configResult, std::string_view configFileName)
 {
     switch (configResult.error())
     {
-    case ReadErrorCode::OpenFailed:
+    case GuildRegistry::ReadErrorCode::OpenFailed:
         return failConfig(GuildRegistry::ConfigErrorCode::FileReadFailure, "Failed to load config file from disk");
 
-    case ReadErrorCode::Missing:
-        return failConfig(GuildRegistry::ConfigErrorCode::FileReadFailure, std::format("File '{}' could not be found", Env::getVar("CONFIG_FILE")));
+    case GuildRegistry::ReadErrorCode::Missing:
+        return failConfig(GuildRegistry::ConfigErrorCode::FileReadFailure, std::format("File '{}' could not be found", configFileName));
     }
     return failConfig(GuildRegistry::ConfigErrorCode::FileReadFailure, "Unknown read error"); // Fallback error
 }
@@ -146,8 +147,8 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
     try
     {
         // See if you can use edit config to delete the guild? instead of a seperate delete function
-        auto configResult = readConfigJson();
-        if (!configResult) return readErrorCodeToEditFailure(configResult);
+        auto configResult = ReadConfigJson();
+        if (!configResult) return readErrorCodeToEditFailure(configResult, mConfigFileName);
 
         auto& configJson = *configResult;
 
@@ -193,8 +194,8 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
 {
     try
     {
-        auto configResult = readConfigJson();
-        if (!configResult) return readErrorCodeToEditFailure(configResult);
+        auto configResult = ReadConfigJson();
+        if (!configResult) return readErrorCodeToEditFailure(configResult, mConfigFileName);
 
         auto& configJson = *configResult;
         auto& guild = configJson[ConfigKeys::cGuilds][std::to_string(static_cast<uint64_t>(id))]; // Insert guild essentially
@@ -279,7 +280,7 @@ std::expected<void, std::string> GuildRegistry::WriteToConfigFile(const json& co
         return std::unexpected(std::format("Failed to convert config to text: {}", e.what()));
     }
 
-    std::string tempFileName = Env::getVar("CONFIG_FILE") + ".temp";
+    std::string tempFileName = mConfigFileName + ".temp";
     std::ofstream outputFile(tempFileName, std::ios::binary);
     if (!outputFile.is_open()) return std::unexpected(std::format("Failed when trying to open '{}'.", tempFileName)); // Check that file open worked
 
@@ -289,7 +290,7 @@ std::expected<void, std::string> GuildRegistry::WriteToConfigFile(const json& co
     if (!outputFile.good()) return std::unexpected("Failed during file write."); // Validate that file write was successful
 
     std::filesystem::path temp   = tempFileName;
-    std::filesystem::path config = Env::getVar("CONFIG_FILE");
+    std::filesystem::path config = mConfigFileName;
 
     std::error_code errorCode;
     std::filesystem::rename(temp, config, errorCode); // Swap temp file with fail
@@ -308,10 +309,10 @@ std::expected<void, std::string> GuildRegistry::WriteToConfigFile(const json& co
 // This must be ran in a try catch block because both getVar() and json::parse() can throw exceptions
 // Function returns json on success and an error code on failure
 // NOTE: function will return an empty json when the file is empty instead of an empty file failure
-static std::expected<json, ReadErrorCode> readConfigJson()
+std::expected<json, GuildRegistry::ReadErrorCode> GuildRegistry::ReadConfigJson() const
 {
     //TODO: DONT MIX ERROR TYPES. this function throws and reports errors and it should only do 1 or the other of these things so make more verbose error handling so that the goal of this funciton is explicit
-    std::filesystem::path filePath = Env::getVar("CONFIG_FILE"); 
+    std::filesystem::path filePath = mConfigFileName; 
 
     if (!std::filesystem::exists(filePath))
         return std::unexpected(ReadErrorCode::Missing); // Non-existant file

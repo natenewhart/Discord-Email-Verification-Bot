@@ -40,6 +40,8 @@ public:
 	*  On failure return ConfigError object with error code + error detail */
 	using ConfigResult = std::expected<ConfigPtr, ConfigError>;
 
+	enum class ReadErrorCode { Missing, OpenFailed }; // Error types for ReadConfigJson
+
 	// ----------------- Guild Registry Implementation -----------------
 public:
 	GuildRegistry(); // Load guild json from file, handle errors, and validate json for corruption.
@@ -55,10 +57,12 @@ public:
 private:
 	// NOT DISK THREAD SAFE: use json mutex before calling for both
 	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
-	std::expected<void, std::string> WriteToConfigFile(const json& configJson) const;                               // Write json file updates to disk
+	std::expected<void, std::string> WriteToConfigFile(const json& configJson) const;   // Write json file updates to disk
+	std::expected<json, ReadErrorCode> ReadConfigJson() const;                         // Helper to read from file and save to json object with exception handling
 
 private:
 	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;
+	const  std::string mConfigFileName;
 	mutable std::mutex mMapMutex;         // Lock when read/writing from the unordered map
 	mutable std::mutex mConfigWriteMutex; // Lock when reading and writing to json file AND config map
 };

@@ -2,17 +2,37 @@
 
 A Discord bot written in C++ that gives a member a role after they prove they own an email address on an approved domain (for example, `@school.edu`).
 
+**Want to use the bot in your server?** See the [Admin Setup](#admin-setup)
+
 **Want to run your own copy?** See [Running it Yourself](#running-it-yourself)
 
 ## How it works
 
-1. An admin runs `/setup` once to pick the verified role, allowed domains and mailer.
+1. An admin runs `/setup` and sets up the server.
 2. A user runs `/verify <email>`.
 3. The bot checks the email's format and domain against the server's allowed list, then emails a 6-character code.
 4. The user runs `/confirm <code>`.
 5. If the code matches, the bot gives the user the server's verified role.
 
-Each server has its own settings (verified role, allowed domains and mailer), stored in a JSON config file serving as the guild data base.
+## Admin setup
+
+1. **Invite the bot:** Add it to your server and allow the **Manage Roles** permission.
+2. **Create a verified role:** In **Server Settings > Roles**, create the role members should get after having there email verified, such as `@Verified`.
+3. **Check the role order:** Drag the bot's role **above** the verified role. Discord won't let the bot assign it otherwise.
+4. **Run `/setup smtp`** and fill in:
+
+   | Option | What to enter |
+   | --- | --- |
+   | `role` | The verified role from step 2 |
+   | `domains` | Allowed email domains, comma separated, such as `school.edu, alumni.school.edu` |
+   | `host` | Your email provider's SMTP server, such as `smtp.gmail.com` |
+   | `username` | The full email address that sends the codes |
+   | `password` | That account's SMTP password. Gmail needs an [app password](https://support.google.com/accounts/answer/185833) |
+   | `port` | Your port. Defaults to `587` |
+   | `display_name` | Optional. The sender name, `Mailer` by default |
+
+To change settings later, use `/config role`, `/config domains` or `/config email`.
+To see your own settings use `/config show`.
 
 ## Commands
 

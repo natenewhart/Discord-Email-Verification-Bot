@@ -113,7 +113,7 @@ The easiest way to run the bot is with a prebuilt release, so no compiling is ne
 4. Run `Discord Email Verification.exe`, invite the bot to your server, then run `/setup smtp` (or `/setup console` for testing).
 
 > [!IMPORTANT]
-> Keep `.env`, `config.json` and the `.dll` files in the same folder as the exe, or the bot won't start.
+> Keep `.env`, `config.json` and the `.dll` files in the same folder as the exe, or else the bot won't start.
 
 ## Compiling from scratch
 

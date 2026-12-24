@@ -15,12 +15,12 @@ New-Item -ItemType Directory dist/app, dist/symbols | Out-Null
 
 # 1. User zip: everything except the .pdb, plus the example files
 Copy-Item "$src/*" dist/app -Exclude *.pdb -Recurse
-Copy-Item .env.example, config.example.json dist/app
+Copy-Item .env.example dist/app
 Compress-Archive dist/app/* "dist/$name-$Tag.zip"
 
 # 2. Symbols zip: the same folder with the .pdb
 Copy-Item "$src/*" dist/symbols -Recurse
-Copy-Item .env.example, config.example.json dist/symbols
+Copy-Item .env.example dist/symbols
 Compress-Archive dist/symbols/* "dist/$name-$Tag-symbols.zip"
 
 # 3. Tag and publish the release with both zips

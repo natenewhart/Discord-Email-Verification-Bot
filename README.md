@@ -107,10 +107,10 @@ The easiest way to run the bot is with a prebuilt release, so no compiling is ne
 2. Rename `.env.example` to `.env` and open it in a text editor. Set `BOT_TOKEN` to your bot token:
    ```env
    BOT_TOKEN=your_bot_token
-   CONFIG_FILE=config.json
+   CONFIG_FILE=config.json (don't edit this line)
    ```
-3. Rename `config.example.json` to `config.json`.
-4. Run `Discord Email Verification.exe`, invite the bot to your server, then run `/setup smtp` (or `/setup console` for testing).
+3. Run `Discord Email Verification.exe` to host the bot on your system.
+4. If a discord server invites your bot and runs `/setup` they will have their data saved to the `config.json` file in your `.exe` directory.
 
 > [!IMPORTANT]
 > Keep `.env`, `config.json` and the `.dll` files in the same folder as the exe, or else the bot won't start.
@@ -126,7 +126,7 @@ If you are interested in compiling and/or editing the source code from scratch y
 
 ### Setup
 > [!NOTE]
-> You can copy `.env.example` and `config.example.json` from the repo and rename them to `.env` and `config.json` instead of creating the files from scratch.
+> You can copy `.env.example` from the repo and rename it to `.env` instead of creating the file from scratch.
 
 1. Clone the repo and open the solution in Visual Studio.
 2. Extract the D++ Release and Debug builds into `<solution dir>\external\DPP\x64-MSVC-Release` and `<solution dir>\external\DPP\x64-MSVC-Debug`.
@@ -134,11 +134,6 @@ If you are interested in compiling and/or editing the source code from scratch y
    ```env
    BOT_TOKEN=your_bot_token
    CONFIG_FILE=config.json
-   ```
-4. In the same folder, create the config file named in `CONFIG_FILE`:
-   ```json
-   
-   { "guilds": {} }
    ```
 5. Build and run, invite the bot to your server, then run `/setup console` (testing) or `/setup smtp` (real email).
    

@@ -2,9 +2,9 @@
 
 A Discord bot written in C++ that gives a member a role after they prove they own an email address on an approved domain (for example, `@school.edu`).
 
-**Want to use the bot in your server?** See the [Admin Setup](#admin-setup)
+**Using the bot in your server: ** See the [Admin Setup](#admin-setup)
 
-**Want to run your own copy?** See [Running it Yourself](#running-it-yourself)
+**Hosting your own copy of the bot: ** See [Running it Yourself](#running-it-yourself)
 
 ## How it works
 

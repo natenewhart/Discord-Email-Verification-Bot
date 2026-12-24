@@ -16,6 +16,9 @@ A Discord bot written in C++ that gives a member a role after they prove they ow
 
 ## Admin setup
 
+> [!NOTE]
+> I am not currently hosting a public version of this bot. The invite bot step below is only possible if you have access to or host this bot yourself.
+
 1. **Invite the bot:** Add it to your server and allow the **Manage Roles** permission.
 2. **Create a verified role:** In **Server Settings > Roles**, create the role members should get after having there email verified, such as `@Verified`.
 3. **Check the role order:** Drag the bot's role **above** the verified role. Discord won't let the bot assign it otherwise.

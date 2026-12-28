@@ -18,9 +18,7 @@
 #include "StringUtils.h"
 
 static std::unexpected<GuildRegistry::ConfigError> failConfig(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
-
 static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id, json& guild); // Guild Validation helper. Return void on success and error message on failure
-
 static GuildRegistry::ConfigPtr configPtrFromJson(const json& guild); // ConfigPtr constructor using json data
 static std::unique_ptr<const Mailer::IMailer> allocateMailer(const json& guildJson, Mailer::Type type);
 
@@ -393,12 +391,10 @@ static const std::string& trimJsonField(json& obj, std::string_view key) // Trim
 
 static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id, json& guild)
 {
-    // TODO: parse the port for errors because as of right now it isn't parsed for errors
-
     // Parse Allowed Domains
     auto& allowedDomainsJson = guild.at(ConfigKeys::cAllowedDomains);
     auto rawDomains          = allowedDomainsJson.get<std::vector<std::string>>();
-    if (!rawDomains.empty()) // Account for possibly empty domains list
+    if (!rawDomains.empty()) // non-empty domains list gets parsed
     {
         auto normalizedDomains = Verify::NormalizeAndValidateDomainList(rawDomains);
         if (!normalizedDomains)

@@ -194,7 +194,7 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
         if (!configResult) return readErrorCodeToEditFailure(configResult, mConfigFileName);
 
         auto& configJson = *configResult;
-        auto& guild = configJson[ConfigKeys::cGuilds][std::to_string(static_cast<uint64_t>(id))]; // Insert guild essentially
+        auto& guild = configJson.at(ConfigKeys::cGuilds)[std::to_string(static_cast<uint64_t>(id))]; // Use brackets here because this behaves as an insert if the guild isn't allocated yet
 
         edit(guild); // Call the provided edit function to modify the guild's JSON configuration
 

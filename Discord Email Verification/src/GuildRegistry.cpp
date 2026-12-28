@@ -17,8 +17,6 @@
 #include "EnvLoader.h"
 #include "StringUtils.h"
 
-//enum class ReadErrorCode { Missing, OpenFailed };
-//static std::expected<json, ReadErrorCode> ReadConfigJson(); // Helper to read from file and save to json object with exception handling
 static std::unexpected<GuildRegistry::ConfigError> failConfig(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
 
 static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id, json& guild); // Guild Validation helper. Return void on success and error message on failure

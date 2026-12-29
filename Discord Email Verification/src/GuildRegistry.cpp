@@ -20,6 +20,7 @@
 static std::unexpected<GuildRegistry::ConfigError> failConfig(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
 static std::unexpected<GuildRegistry::ReadError>   failRead  (GuildRegistry::ReadErrorCode   code, std::string detail = ""); // std::unexpected read failure return helper
 
+static std::expected<GuildRegistry::ConfigPtr, std::string> parseGuildConfig(dpp::snowflake id, json& guild); // Parses and validates the guild json object and returns the allocated ConfigPtr upon success. Error string on failure
 static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr); // Convert json string to id snowflake. This will return nullopt if the string can't be converted to usnigned int 64
 
 GuildRegistry::GuildRegistry()
@@ -30,9 +31,6 @@ GuildRegistry::GuildRegistry()
     {
         switch (configResult.error().code)
         {
-        case ReadErrorCode::OpenFailed:
-            throw std::runtime_error("Failed to load config file from disk");
-
         case ReadErrorCode::Missing:
             std::cerr << "File '" << mConfigFileName << "' not found. Creating new file.\n";
             configResult = json::object(); // Set default value upon missing file failure
@@ -62,39 +60,24 @@ GuildRegistry::GuildRegistry()
     // Iterate over guilds in json file
     for (auto& [guildId, guild] : configJson.at(ConfigKeys::cGuilds).items())
     {
-        try // Try-catch around validateAndCleanGuild so .at() failures get skipped and not thrown out of constructor
-        {
-#ifndef NDEBUG // DEBUG ONLY: skip guilds with "_" infront. In release mode these guilds will be skipped aswell but through error message instead
-            if (!guildId.empty() && guildId.front() == '_') // Skip guilds with '_' infront
-            {
-                std::cerr << "Skipping guild " << guildId << " (guilds with '_' prefix skipped): " << std::endl;
-                continue;
-            }
+#ifndef NDEBUG
+        if (!guildId.empty() && guildId.front() == '_') // DEBUG ONLY: skip guilds with "_" infront. In release mode these guilds will be skipped aswell but through error message instead
+            std::cerr << "Skipping guild " << guildId << " (guilds with '_' prefix skipped): " << std::endl; continue;
 #endif
-            auto id = convertJsonId(guildId); // Convert and check guild id json value
-            if (!id)
-            {
-                std::cerr << "Skipping guild " << guildId << " (invalid guild id)." << std::endl;
-                continue;
-            }
-            auto isValid = validateAndCleanGuild(*id, guild); // File corruption and outside file editing check
-            if (!isValid) // validation check [i.e. is the json data biding by my guild json field rules]
-            {
-                std::cerr << "Skipping guild " << guildId << " (invalid settings): " << isValid.error() << std::endl;
-                continue;
-            }
+        auto id = convertJsonId(guildId); // Convert and check guild id json value
+        if (!id)
+            std::cerr << "Skipping guild " << guildId << " (invalid guild id)." << std::endl; continue;
 
-            mGuildIdToConfigMap.emplace(id.value(), configPtrFromJson(guild));
-        }
-        catch (...) // [error checking, indicative of corrupted json file structure (bad .at(), json throws, etc)]
-        {
-            std::cerr << "Skipping guild " << guildId << " (bad guild entry): " << Exceptions::describe() << std::endl;
-        }
+        auto configPtr = parseGuildConfig(*id, guild); // File corruption and outside file editing check
+        if (!configPtr)                                // validation check [i.e. is the json data biding by my guild json field rules]
+            std::cerr << "Skipping guild " << guildId << " (invalid settings): " << configPtr.error() << std::endl; continue;
+
+        mGuildIdToConfigMap.emplace(id.value(), *configPtr); // Save to config hash map
     }
-    if (configJson != original)
+    if (configJson != original) // If parseGuildConfig made edits write these changes back to disk
     {
         auto results = WriteToConfigFile(configJson);
-        if (!results) std::cerr << results.error() << std::endl;
+        if (!results) std::cerr << results.error() << std::endl; // Report write errors
     }
 }
 
@@ -128,12 +111,20 @@ std::unordered_map<dpp::snowflake, GuildRegistry::ConfigPtr> GuildRegistry::GetA
     return mGuildIdToConfigMap;
 }
 
-static std::unexpected<GuildRegistry::ConfigError> readErrorCodeToEditFailure(const std::expected<json, GuildRegistry::ReadErrorCode>& configResult, std::string_view configFileName)
+static std::unexpected<GuildRegistry::ConfigError> readErrorCodeToEditFailure(const std::expected<json, GuildRegistry::ReadError>& configResult, std::string_view configFileName)
 {
-    switch (configResult.error())
+    const auto& err = configResult.error();
+
+    if (!err.detail.empty()) // Console only, never return this detail to Discord
+        std::cerr << std::format("Failed to read config file '{}': {}\n", configFileName, err.detail);
+
+    switch (err.code)
     {
     case GuildRegistry::ReadErrorCode::OpenFailed:
         return failConfig(GuildRegistry::ConfigErrorCode::FileReadFailure, "Failed to load config file from disk");
+
+    case GuildRegistry::ReadErrorCode::ParseFailed:
+        return failConfig(GuildRegistry::ConfigErrorCode::FileReadFailure, "Config file isn't valid JSON");
 
     case GuildRegistry::ReadErrorCode::Missing:
         return failConfig(GuildRegistry::ConfigErrorCode::FileReadFailure, std::format("File '{}' could not be found", configFileName));
@@ -204,57 +195,20 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
 
         edit(guild); // Call the provided edit function to modify the guild's JSON configuration
 
-        auto guildResults = validateAndCleanGuild(id, guild); // Validate all inputted guild json values and clean
-        if (!guildResults) return failConfig(ConfigErrorCode::GuildInvalidInput, std::move(guildResults.error()));
-
-        ConfigPtr configPtr = configPtrFromJson(guild);    // Construct config object with new json values
+        auto configPtr = parseGuildConfig(id, guild); // Validate all inputted guild json values and clean
+        if (!configPtr) return failConfig(ConfigErrorCode::GuildInvalidInput, std::move(configPtr.error()));
 
         auto writeResults = WriteToConfigFile(configJson); // Write to disk
         if (!writeResults) return failConfig(ConfigErrorCode::FileWriteFailure, writeResults.error());
 
         std::lock_guard<std::mutex> lock(mMapMutex); // Lock for pointer swap
-		mGuildIdToConfigMap[id] = configPtr;         // Note: this acts as an insert OR overwrite depending on previous existance of that guild
-        return configPtr;
+		mGuildIdToConfigMap[id] = *configPtr;         // Note: this acts as an insert OR overwrite depending on previous existance of that guild
+        return *configPtr;
     }
     catch (...)
     {
         return failConfig(ConfigErrorCode::Exception, Exceptions::describe());
     }
-}
-
-static GuildRegistry::ConfigPtr configPtrFromJson(const json& guild)
-{
-    auto mailerType = Mailer::StringToType(guild.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::cType).get<std::string>());
-    
-    return std::make_shared<const GuildRegistry::Config>(GuildRegistry::Config
-    {
-        guild.at(ConfigKeys::cAllowedDomains).get<std::vector<std::string>>(),
-        allocateMailer(guild, mailerType),
-        convertJsonId(guild.at(ConfigKeys::cVerifiedRoleId).get_ref<const std::string&>()).value()
-    });
-}
-
-static std::unique_ptr<const Mailer::IMailer> allocateMailer(const json& guildJson, Mailer::Type type)
-{
-    switch (type)
-    {
-        case Mailer::Type::Console:
-        {
-            return std::make_unique<Mailer::Console>();
-        }
-        case Mailer::Type::SMTP:
-        {
-            return std::make_unique<Mailer::SMTP>
-            (
-                guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cHost).get<std::string>(),
-                std::stoul(guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cPort).get<std::string>()),
-                guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cUsername).get<std::string>(),
-                guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cPassword).get<std::string>(),
-                guildJson.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::SMTP::cDisplayName).get<std::string>()
-            );
-        }
-    }
-    throw std::invalid_argument("AllocateMailer: unknown mailer type " + std::to_string(static_cast<int>(type)));
 }
 
 static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr)
@@ -313,14 +267,13 @@ std::expected<void, std::string> GuildRegistry::WriteToConfigFile(const json& co
 // NOTE: function will return an empty json when the file is empty instead of an empty file failure
 std::expected<json, GuildRegistry::ReadError> GuildRegistry::ReadConfigJson() const
 {
-    //TODO: DONT MIX ERROR TYPES. this function throws and reports errors and it should only do 1 or the other of these things so make more verbose error handling so that the goal of this funciton is explicit
     std::filesystem::path filePath = mConfigFileName; 
 
     std::error_code ec;
     bool fileExists = std::filesystem::exists(filePath, ec);  // Non-throwing filesystem::exists overload
     if (ec)          return failRead(ReadErrorCode::OpenFailed, ec.message());
     if (!fileExists) return failRead(ReadErrorCode::Missing); // Non-existent file
-
+    
     std::ifstream file(filePath);
 
     if (!file.is_open())
@@ -343,6 +296,62 @@ static std::unexpected<GuildRegistry::ReadError> failRead(GuildRegistry::ReadErr
 }
 
 // ----------------------- validateGuild definition and Helpers -----------------------
+
+// json .find() wrapper which acts as existance checker and returns the underlying object aswell
+static json* tryFind(json& obj, std::string_view key)
+{
+    auto it = obj.find(key);
+    return (it != obj.end()) ? &*it : nullptr; // Points at the value inside obj, or nullptr if the key is missing
+}
+
+// Points at the value inside obj, or nullptr if it's missing or the wrong type
+template <typename T>
+static T* tryGet(json& obj, std::string_view key)
+{
+    json* field = tryFind(obj, key);
+    return field ? field->get_ptr<T*>() : nullptr;
+}
+
+// Trims a string field in place. Return pointer to field in json object upon success. Returns nullptr if it's missing or not an underlying string
+static std::string* tryTrimJsonField(json& obj, std::string_view key)
+{
+    auto* str = tryGet<std::string>(obj, key);
+    if (str) *str = StringUtils::trimString(*str);
+    return str;
+}
+
+// Parse domains and edit json object with parsed domains. Return domains list on success and error message on failure
+static std::expected<std::vector<std::string>, std::string> parseAllowedDomains(json& guild)
+{
+    json* allowedDomainsJson = tryFind(guild, ConfigKeys::cAllowedDomains);
+    if (!allowedDomainsJson) return std::unexpected("The allowed domains setting is missing.");
+
+    std::vector<std::string> rawDomains;
+    try { rawDomains = allowedDomainsJson->get<std::vector<std::string>>(); } // Try to get vector of strings and fail if there is invalid data
+    catch (const json::exception&) { return std::unexpected("The allowed domains setting is invalid."); }
+
+    if (rawDomains.empty()) return rawDomains; // Early return empty domains list
+    
+    auto normalizedDomains = Verify::NormalizeAndValidateDomainList(rawDomains);
+    if (!normalizedDomains) return std::unexpected(normalizedDomains.error());
+
+    *allowedDomainsJson = normalizedDomains.value(); // Store the normalized version to json
+    return normalizedDomains;
+}
+
+static std::expected<dpp::snowflake, std::string> parseVerifiedRoleId(dpp::snowflake guildId, json& guild)
+{
+    std::string* verifiedId = tryTrimJsonField(guild, ConfigKeys::cVerifiedRoleId);
+    if (!verifiedId) return std::unexpected("The verified role setting is missing or invalid.");
+
+    auto verifiedRole = convertJsonId(*verifiedId); // Validate as possible id string
+    if (!verifiedRole)            return std::unexpected("The verified role is invalid.");
+    if (*verifiedRole == guildId) return std::unexpected("The verified role is equal to `@everyone`. Pick a different role.");
+
+    return *verifiedRole;
+}
+
+// ----------------------- parseMailer Helpers -----------------------
 
 static bool isControlChar(unsigned char c)
 {
@@ -390,66 +399,85 @@ static bool isValidSMTPPort(std::string_view portStr)
     for (uint64_t validPort : { 587, 465, 2525, 25 }) // Iterate over valid ports
         if (port.value() == validPort)
             return true;
-    
+
     return false;
 }
 
-// Trim json object string helper
-static const std::string& trimJsonField(json& obj, std::string_view key) // Trim json field obj and return reference to string
+static std::expected<uint64_t, std::string> parseSMTPPort(json& mailer)
 {
-    auto& field = obj.at(std::string(key));
-    field = StringUtils::trimString(field.get<std::string>());
-    return field.get_ref<const std::string&>();
-};
+    std::string* portStr = tryTrimJsonField(mailer, ConfigKeys::Mailer::SMTP::cPort);
+    if (!portStr) return std::unexpected("The SMTP port is missing or invalid.");
 
-static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id, json& guild)
-{
-    // Parse Allowed Domains
-    auto& allowedDomainsJson = guild.at(ConfigKeys::cAllowedDomains);
-    auto rawDomains          = allowedDomainsJson.get<std::vector<std::string>>();
-    if (!rawDomains.empty()) // non-empty domains list gets parsed
-    {
-        auto normalizedDomains = Verify::NormalizeAndValidateDomainList(rawDomains);
-        if (!normalizedDomains)
-            return std::unexpected(normalizedDomains.error());
+    for (uint64_t validPort : { 587, 465, 2525, 25 }) // Iterate over valid ports
+        if (*portStr == std::to_string(validPort))
+            return validPort;
 
-        allowedDomainsJson = std::move(*normalizedDomains); // Store the normalized version to json
-    }
-
-    // Parse Verified role
-    const auto& verifiedId = trimJsonField(guild, ConfigKeys::cVerifiedRoleId);
-    if (!isValidVerifiedRole(verifiedId, id))
-        return std::unexpected("The verified role is invalid. Pick or create a role like \"Verified\". [Make sure the role isn't @everyone]");
-    
-    // Parse Mailer Fields
-    auto& mailer    = guild.at(ConfigKeys::cMailer);
-    const auto& type = trimJsonField(mailer, ConfigKeys::Mailer::cType);
-    if (type == Mailer::cSMTP)
-    {
-        const auto& port        = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cPort);
-        const auto& username    = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cUsername);
-        const auto& host        = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cHost);
-        const auto& password    = mailer.at(ConfigKeys::Mailer::SMTP::cPassword).get_ref<const std::string&>(); // Don't trim password (leading and trailing white space leads to password failure
-        const auto& displayName = trimJsonField(mailer, ConfigKeys::Mailer::SMTP::cDisplayName);
-        
-        if (!isValidSMTPPort(port))
-            return std::unexpected("SMTP port '" + port + "' isn't supported. Use 587, 465, 2525 or 25. Most providers use 587.");
-        
-        if (!Verify::IsValidEmailFormat(username)) // Use verify email rule set
-            return std::unexpected("SMTP username '" + username + "' isn't a valid email address. It's used as the From address, e.g. bot@school.edu.");
-
-        if (!Verify::NormalizeAndValidateDomain(host)) // Use verify domain rule set
-            return std::unexpected("SMTP host '" + host + "' isn't a valid hostname. Use just the server name, e.g. smtp.gmail.com (no port, no https://).");
-
-        if (!isValidPassword(password))
-            return std::unexpected("SMTP password can't be empty, start or end with a space, or contain line breaks. Try pasting it again.");
-
-        if (!isValidDisplayName(displayName))
-            return std::unexpected("Display name '" + displayName + "' can't contain quotes, backslashes, < >, or line breaks.");
-    }
-    else if (type != Mailer::cConsole)
-        return std::unexpected("Unknown mailer type '" + type + "'. Use smtp or console.");
-
-    return {}; // Return the dpp::snowflake version of guild id at end
+    return std::unexpected(std::format("SMTP port `{}` isn't supported. Use 587, 465, 2525 or 25. Most providers use 587.", *portStr));
 }
 
+static std::expected<std::unique_ptr<Mailer::IMailer>, std::string> parseMailer(json& guild)
+{
+    json* mailerJson = tryFind(guild, ConfigKeys::cMailer);
+    if (!mailerJson || !mailerJson->is_object())
+        return std::unexpected("Mailer object is missing or invalid.");
+    json& mailer = *mailerJson;
+
+    std::string* type = tryTrimJsonField(mailer, ConfigKeys::Mailer::cType);
+    if (!type) return std::unexpected("Mailer type field is missing or invalid.");
+
+    if      (*type == Mailer::cConsole) return std::make_unique<Mailer::Console>();
+    else if (*type == Mailer::cSMTP)
+    {
+        auto port = parseSMTPPort(mailer);
+        if (!port) return std::unexpected(port.error());
+
+        std::string* username = tryTrimJsonField(mailer, ConfigKeys::Mailer::SMTP::cUsername);
+        if (!username) return std::unexpected("The SMTP username is missing or invalid.");
+        if (!Verify::IsValidEmailFormat(*username)) // Use verify email rule set
+            return std::unexpected("SMTP username '" + *username + "' isn't a valid email address. It's used as the From address, e.g. bot@school.edu.");
+
+        std::string* host = tryTrimJsonField(mailer, ConfigKeys::Mailer::SMTP::cHost);
+        if (!host) return std::unexpected("The SMTP host is missing or invalid.");
+        auto normalizedHost = Verify::NormalizeAndValidateDomain(*host); // Use verify domain rule set
+        if (!normalizedHost)
+            return std::unexpected("SMTP host '" + *host + "' isn't a valid hostname. Use just the server name, e.g. smtp.gmail.com (no port, no https://).");
+        *host = *normalizedHost; // Store the normalized version to json
+
+        std::string* password = tryGet<std::string>(mailer, ConfigKeys::Mailer::SMTP::cPassword); // Don't trim the password; changing it would make the login fail
+        if (!password) return std::unexpected("The SMTP password is missing or invalid.");
+        if (!isValidPassword(*password))
+            return std::unexpected("SMTP password can't be empty, start or end with a space, or contain line breaks. Try pasting it again.");
+
+        std::string* displayName = tryTrimJsonField(mailer, ConfigKeys::Mailer::SMTP::cDisplayName);
+        if (!displayName) return std::unexpected("The display name is missing or invalid.");
+        if (!isValidDisplayName(*displayName))
+            return std::unexpected(std::format(
+                "The display name must be 1 to {} characters, with no quotes (\"), backslashes, < >, tabs or line breaks.",
+                (size_t)Mailer::Limits::cMaxDisplayNameLength));
+
+        return std::make_unique<Mailer::SMTP>(*host, *port, *username, *password, *displayName); // All checks passed, so build the mailer
+    }
+
+    return std::unexpected("Unknown mailer type '" + *type + "'. Use smtp or console."); // Fallback incorrect mailer
+}
+
+// ----------------------- validateAndCleanGuild Implementation -----------------------
+
+static std::expected<GuildRegistry::ConfigPtr, std::string> parseGuildConfig(dpp::snowflake id, json& guild)
+{
+    auto normalizedDomains = parseAllowedDomains(guild);
+    if (!normalizedDomains) return std::unexpected(normalizedDomains.error());
+
+    const auto verifiedId = parseVerifiedRoleId(id, guild);
+    if (!verifiedId) return std::unexpected(verifiedId.error());
+
+    auto mailer = parseMailer(guild);
+    if (!mailer) return std::unexpected(mailer.error());
+
+    return std::make_shared<const GuildRegistry::Config>(GuildRegistry::Config
+        {
+            std::move(*normalizedDomains),
+            std::move(*mailer),
+            *verifiedId
+        });
+}

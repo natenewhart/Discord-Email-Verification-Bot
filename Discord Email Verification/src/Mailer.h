@@ -77,7 +77,6 @@ namespace Mailer
 		SendResult Send(const Email& message) const override;
 	};
 
-	// TODO: move to new file because this uses a complete isolated library so should be isolated
 	class SMTP : public IMailer
 	{
 	public:

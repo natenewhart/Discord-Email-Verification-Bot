@@ -3,11 +3,6 @@
 // Email verification object; stores user ids, timestamps, and verification requests
 // Submit user id and then confirm them with the inputted code
 
-/*
-* // SECURITY TODO:
-* 1. timeouts for multiple users trying to verify at the same time. Prevents server attacks from tons of users trying to apply at the same time
-*/
-
 #pragma once
 #include <string>
 #include <unordered_map>

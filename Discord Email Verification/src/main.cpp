@@ -7,8 +7,6 @@
 #include "VerifierBot.h"
 #include "EnvLoader.h"
 
-// TODO: timed removal of submissions, after least most submission set a 30 minute timer and after its over remove all submissions
-
 int BotMain()
 {
     if (!Env::load(".env"))

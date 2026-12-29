@@ -18,9 +18,7 @@
 #include "StringUtils.h"
 
 static std::unexpected<GuildRegistry::ConfigError> failConfig(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
-static std::expected<void, std::string> validateAndCleanGuild(dpp::snowflake id, json& guild); // Guild Validation helper. Return void on success and error message on failure
-static GuildRegistry::ConfigPtr configPtrFromJson(const json& guild); // ConfigPtr constructor using json data
-static std::unique_ptr<const Mailer::IMailer> allocateMailer(const json& guildJson, Mailer::Type type);
+static std::unexpected<GuildRegistry::ReadError>   failRead  (GuildRegistry::ReadErrorCode   code, std::string detail = ""); // std::unexpected read failure return helper
 
 static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr); // Convert json string to id snowflake. This will return nullopt if the string can't be converted to usnigned int 64
 
@@ -30,7 +28,7 @@ GuildRegistry::GuildRegistry()
     auto configResult = ReadConfigJson();
     if (!configResult)
     {
-        switch (configResult.error())
+        switch (configResult.error().code)
         {
         case ReadErrorCode::OpenFailed:
             throw std::runtime_error("Failed to load config file from disk");
@@ -39,6 +37,12 @@ GuildRegistry::GuildRegistry()
             std::cerr << "File '" << mConfigFileName << "' not found. Creating new file.\n";
             configResult = json::object(); // Set default value upon missing file failure
             break;
+
+        case ReadErrorCode::ParseFailed:
+            throw std::runtime_error(std::format("Config file '{}' isn't valid JSON. Fix it by hand, then restart the bot.\n{}", mConfigFileName, configResult.error().detail));
+        
+        default:
+            throw std::runtime_error(std::format("Error while reading config file '{}' (code {}; {}).", mConfigFileName, static_cast<int>(configResult.error().code), configResult.error().detail));
         }
     }
 
@@ -305,28 +309,35 @@ std::expected<void, std::string> GuildRegistry::WriteToConfigFile(const json& co
 // This must be ran in a try catch block because both getVar() and json::parse() can throw exceptions
 // Function returns json on success and an error code on failure
 // NOTE: function will return an empty json when the file is empty instead of an empty file failure
-std::expected<json, GuildRegistry::ReadErrorCode> GuildRegistry::ReadConfigJson() const
+std::expected<json, GuildRegistry::ReadError> GuildRegistry::ReadConfigJson() const
 {
     //TODO: DONT MIX ERROR TYPES. this function throws and reports errors and it should only do 1 or the other of these things so make more verbose error handling so that the goal of this funciton is explicit
     std::filesystem::path filePath = mConfigFileName; 
 
-    if (!std::filesystem::exists(filePath))
-        return std::unexpected(ReadErrorCode::Missing); // Non-existant file
+    std::error_code ec;
+    bool fileExists = std::filesystem::exists(filePath, ec);  // Non-throwing filesystem::exists overload
+    if (ec)          return failRead(ReadErrorCode::OpenFailed, ec.message());
+    if (!fileExists) return failRead(ReadErrorCode::Missing); // Non-existent file
 
     std::ifstream file(filePath);
 
     if (!file.is_open())
-        return std::unexpected(ReadErrorCode::OpenFailed);
+        return failRead(ReadErrorCode::OpenFailed, "The file exists but couldn't be opened");
 
-    if (file.peek() == std::ifstream::traits_type::eof()) // Empty file check return null json and let it pass
-        return json::object(); // Return empty object
+    if (file.peek() == std::ifstream::traits_type::eof()) // Treat an empty file as an empty object
+        return json::object();
 
-    return json::parse(file);
+    try { return json::parse(file); } // Try block around json::parse
+    catch (const json::exception& e) { return failRead(ReadErrorCode::ParseFailed, e.what()); }
 }
 
 static std::unexpected<GuildRegistry::ConfigError> failConfig(GuildRegistry::ConfigErrorCode code, std::string failMsg)
 {
     return std::unexpected(GuildRegistry::ConfigError{ code, std::move(failMsg) });
+}
+static std::unexpected<GuildRegistry::ReadError> failRead(GuildRegistry::ReadErrorCode code, std::string detail)
+{
+    return std::unexpected(GuildRegistry::ReadError{ code, std::move(detail) });
 }
 
 // ----------------------- validateGuild definition and Helpers -----------------------

@@ -40,7 +40,12 @@ public:
 	*  On failure return ConfigError object with error code + error detail */
 	using ConfigResult = std::expected<ConfigPtr, ConfigError>;
 
-	enum class ReadErrorCode { Missing, OpenFailed }; // Error types for ReadConfigJson
+	enum class ReadErrorCode { Missing, OpenFailed, ParseFailed }; // Error types for ReadConfigJson
+	struct ReadError
+	{
+		ReadErrorCode code;
+		std::string detail; // For the console only, can contain text from the config file
+	};
 
 	// ----------------- Guild Registry Implementation -----------------
 public:

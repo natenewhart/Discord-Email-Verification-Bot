@@ -12,6 +12,10 @@
 #include <format>
 #include <expected>
 #include <algorithm>
+#include <optional>
+#include <utility>
+#include <string_view>
+#include <system_error>
 
 #include "Exceptions.h"
 #include "ConfigKeys.h"

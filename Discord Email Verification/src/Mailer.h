@@ -7,6 +7,8 @@
 #include <string>
 #include <unordered_map>
 #include <expected>
+#include <string_view>
+#include <cstdint>
 
 namespace Mailer
 {

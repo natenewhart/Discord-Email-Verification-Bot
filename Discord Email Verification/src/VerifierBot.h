@@ -4,6 +4,9 @@
 
 #include <print>
 #include <format>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include <dpp/dpp.h>
 #include "EnvLoader.h"

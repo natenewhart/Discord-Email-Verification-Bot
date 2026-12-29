@@ -17,6 +17,10 @@
 #include <expected>
 #include <optional>
 #include <algorithm>
+#include <string_view>
+#include <vector>
+#include <deque>
+#include <cstdint>
 
 class Verify
 {

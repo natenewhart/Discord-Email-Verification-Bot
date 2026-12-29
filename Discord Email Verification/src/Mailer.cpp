@@ -6,6 +6,8 @@
 #include <smtpclient/cpp/plaintextmessage.hpp>
 #include <smtpclient/cpp/opportunisticsecuresmtpclient.hpp>
 #include <stdexcept>
+#include <utility>
+#include <exception>
 
 // SMTP Error Type Constants
 #include <smtpclient/smtpclienterrors.h>

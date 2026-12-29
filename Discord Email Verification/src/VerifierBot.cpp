@@ -6,6 +6,11 @@
 #include <algorithm>
 #include <print>
 #include <cstdio>
+#include <optional>
+#include <utility>
+#include <chrono>
+#include <variant>
+#include <cstdint>
 
 #include "ConfigKeys.h"
 #include "CommandNames.h"

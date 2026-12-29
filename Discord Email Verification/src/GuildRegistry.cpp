@@ -137,28 +137,25 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
     std::lock_guard<std::mutex> configLock(mConfigWriteMutex);
     if (!DoesGuildExist(id)) return failConfig(ConfigErrorCode::GuildNotFound);
 
-    try
-    {
-        // See if you can use edit config to delete the guild? instead of a seperate delete function
-        auto configResult = ReadConfigJson();
-        if (!configResult) return readErrorCodeToEditFailure(configResult, mConfigFileName);
+    // See if you can use edit config to delete the guild? instead of a seperate delete function
+    auto configResult = ReadConfigJson();
+    if (!configResult) return readErrorCodeToEditFailure(configResult, mConfigFileName);
 
-        auto& configJson = *configResult;
+    auto& configJson = *configResult;
 
-        configJson.at(ConfigKeys::cGuilds).erase(std::to_string(static_cast<uint64_t>(id)));       // Remove guild from json
+    json* guilds = tryFind(configJson, ConfigKeys::cGuilds); // The reason we have to double check this with DoesGuildExist is because the does guild exist doesn't check the file it only checks the map in memory
+    if (!guilds || !guilds->is_object())
+        return failConfig(ConfigErrorCode::FileReadFailure, "Config file has no valid guilds object");
 
-        auto writeResults = WriteToConfigFile(configJson); // Write to disk
-        if (!writeResults) return failConfig(ConfigErrorCode::FileWriteFailure, writeResults.error());
+    guilds->erase(std::to_string(static_cast<uint64_t>(id))); // Remove guild from json
 
-        std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
-        mGuildIdToConfigMap.erase(id); // Remove guild from map
+    auto writeResults = WriteToConfigFile(configJson); // Write to disk
+    if (!writeResults) return failConfig(ConfigErrorCode::FileWriteFailure, writeResults.error());
 
-        return {};
-    }
-    catch (...)
-    {
-        return failConfig(ConfigErrorCode::Exception, Exceptions::describe());
-    }
+    std::lock_guard<std::mutex> mapLock(mMapMutex); // Lock for pointer swap
+    mGuildIdToConfigMap.erase(id); // Remove guild from map
+
+    return {};
 }
 
 GuildRegistry::ConfigResult GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
@@ -185,30 +182,28 @@ GuildRegistry::ConfigResult GuildRegistry::UpdateConfig(dpp::snowflake id, const
 */
 GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
-    try
-    {
-        auto configResult = ReadConfigJson();
-        if (!configResult) return readErrorCodeToEditFailure(configResult, mConfigFileName);
+    auto configResult = ReadConfigJson();
+    if (!configResult) return readErrorCodeToEditFailure(configResult, mConfigFileName);
 
-        auto& configJson = *configResult;
-        auto& guild = configJson.at(ConfigKeys::cGuilds)[std::to_string(static_cast<uint64_t>(id))]; // Use brackets here because this behaves as an insert if the guild isn't allocated yet
+    auto& configJson = *configResult;
 
-        edit(guild); // Call the provided edit function to modify the guild's JSON configuration
+    json* guilds = tryFind(configJson, ConfigKeys::cGuilds);
+    if (!guilds || !guilds->is_object())
+        return failConfig(ConfigErrorCode::FileReadFailure, "Config file has no valid guilds object");
+    auto& guild = (*guilds)[std::to_string(static_cast<uint64_t>(id))]; // Use brackets here because 
 
-        auto configPtr = parseGuildConfig(id, guild); // Validate all inputted guild json values and clean
-        if (!configPtr) return failConfig(ConfigErrorCode::GuildInvalidInput, std::move(configPtr.error()));
+    try { edit(guild); } // Call the provided edit function to modify the guild's JSON configuration
+    catch (...) { return failConfig(ConfigErrorCode::Exception, Exceptions::describe()); } // Any possible throws from the edit function
 
-        auto writeResults = WriteToConfigFile(configJson); // Write to disk
-        if (!writeResults) return failConfig(ConfigErrorCode::FileWriteFailure, writeResults.error());
+    auto configPtr    = parseGuildConfig(id, guild);   // Validate all inputted guild json values and clean
+    if (!configPtr) return failConfig(ConfigErrorCode::GuildInvalidInput, std::move(configPtr.error()));
 
-        std::lock_guard<std::mutex> lock(mMapMutex); // Lock for pointer swap
-		mGuildIdToConfigMap[id] = *configPtr;         // Note: this acts as an insert OR overwrite depending on previous existance of that guild
-        return *configPtr;
-    }
-    catch (...)
-    {
-        return failConfig(ConfigErrorCode::Exception, Exceptions::describe());
-    }
+    auto writeResults = WriteToConfigFile(configJson); // Write to disk
+    if (!writeResults) return failConfig(ConfigErrorCode::FileWriteFailure, writeResults.error());
+
+    std::lock_guard<std::mutex> lock(mMapMutex); // Lock for pointer swap
+	mGuildIdToConfigMap[id] = *configPtr;        // Note: this acts as an insert OR overwrite depending on previous existance of that guild
+    return *configPtr;
 }
 
 static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr)

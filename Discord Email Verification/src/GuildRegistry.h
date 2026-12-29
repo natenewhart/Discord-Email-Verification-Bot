@@ -22,10 +22,10 @@ class GuildRegistry
 public:
 	struct Config // Per guild configuration variables
 	{
-		std::unique_ptr<Verify> verifier;              // Verify object so each server stores there own verifications, cooldowns, users
 		std::vector<std::string> domains;              // Valid email domains
 		std::unique_ptr<const Mailer::IMailer> mailer; // Mailer object stored
 		dpp::snowflake verifiedRoleId;
+		std::unique_ptr<Verify> verifier;              // Verify object so each server stores there own verifications, cooldowns, users
 	};
 	using ConfigPtr = std::shared_ptr<const Config>; // Point to const Config immutable read access
 	enum class ConfigErrorCode // Types of errors returned from EditConfig

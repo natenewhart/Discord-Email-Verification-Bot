@@ -28,7 +28,8 @@ public:
 	enum class ConfigErrorCode // Types of errors returned from EditConfig
 	{
 		FileReadFailure, FileWriteFailure, Exception, GuildInvalidInput,
-		GuildNotFound, GuildAlreadyExists // Custom public wrapper return types not returned by EditConfig
+		GuildNotFound,       // Returned only by UpdateConfig and indicates that the guild is non existant in the map
+		GuildMissingFromFile // Loaded in memory, but its entry is gone from the config file
 	};
 	struct ConfigError // Error Return package for public facing EditConfig wrappers
 	{
@@ -61,9 +62,9 @@ public:
 
 private:
 	// NOT DISK THREAD SAFE: use json mutex before calling for both
-	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
-	std::expected<void, std::string> WriteToConfigFile(const json& configJson) const;   // Write json file updates to disk
-	std::expected<json, ReadError> ReadConfigJson() const;                              // Helper to read from file and save to json object with exception handling
+	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit, bool mustExist); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
+	std::expected<void, std::string> WriteToConfigFile(const json& configJson) const;					// Write json file updates to disk
+	std::expected<json, ReadError> ReadConfigJson() const;												// Helper to read from file and save to json object with exception handling
 
 private:
 	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;

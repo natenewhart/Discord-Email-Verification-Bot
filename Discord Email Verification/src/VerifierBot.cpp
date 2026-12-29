@@ -476,8 +476,8 @@ std::string VerifierBot::DescribeConfigErrorCode(GuildRegistry::ConfigErrorCode 
 		return "The guild config data you inputted was invalid.";
 	case GuildRegistry::ConfigErrorCode::GuildNotFound:
 		return "This server isn't set up yet. Run /setup first.";
-	case GuildRegistry::ConfigErrorCode::GuildAlreadyExists:
-		return "This server is already set up. Run /config to edit guild settings instead.";
+	case GuildRegistry::ConfigErrorCode::GuildMissingFromFile:
+		return "This server's saved settings are missing from the config file, so nothing was changed. Ask the bot owner to check the logs. (or run `/setup`)";
 	default:
 		return "Unknown error. Check the bot logs.";
 	}
@@ -487,19 +487,16 @@ bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, const Gu
 {
 	if (result) return false;
 
-	std::string msg;
 	const auto& err = result.error();
+	std::string msg = DescribeConfigErrorCode(err.code);
 
-	// TODO: why am i even splitting this up into 2 parts if the else part would also just add some extra detail to the message...
-	if (err.code == GuildRegistry::ConfigErrorCode::GuildInvalidInput && !err.detail.empty())
+	if (err.code == GuildRegistry::ConfigErrorCode::GuildInvalidInput && !err.detail.empty()) // Explicit error returning only for GuildInvalidInput (user sided)
 		msg = err.detail;
-	else
-		msg = err.detail.empty() ? DescribeConfigErrorCode(err.code)
-		: DescribeConfigErrorCode(err.code) + " (" + err.detail + ")";
 
-	if (!failMsg.empty()) msg = failMsg + " " + msg; // Add any user specific failure message
-	// TODO: make sure errors that don't get printed to the bot on discord at least get printed to console. Look into this here...
-	
+	if (!failMsg.empty()) msg = failMsg + " " + msg; // Add user facing failure message
+
+	std::cerr << std::format("Config error in guild {}: {} {}\n", event.command.guild_id.str(), DescribeConfigErrorCode(err.code), err.detail); // Log error to console
+
 	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 	return true;
 }

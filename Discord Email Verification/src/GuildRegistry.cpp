@@ -20,8 +20,10 @@
 static std::unexpected<GuildRegistry::ConfigError> failConfig(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
 static std::unexpected<GuildRegistry::ReadError>   failRead  (GuildRegistry::ReadErrorCode   code, std::string detail = ""); // std::unexpected read failure return helper
 
+static json* tryFind(json& obj, std::string_view key);
 static std::expected<GuildRegistry::ConfigPtr, std::string> parseGuildConfig(dpp::snowflake id, json& guild); // Parses and validates the guild json object and returns the allocated ConfigPtr upon success. Error string on failure
 static std::optional<dpp::snowflake> convertJsonId(std::string_view idStr); // Convert json string to id snowflake. This will return nullopt if the string can't be converted to usnigned int 64
+
 
 GuildRegistry::GuildRegistry()
     : mConfigFileName(Env::getVar("CONFIG_FILE"))
@@ -161,15 +163,14 @@ std::expected<void, GuildRegistry::ConfigError> GuildRegistry::DeleteConfig(dpp:
 GuildRegistry::ConfigResult GuildRegistry::CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create)
 {
     std::lock_guard<std::mutex> lock(mConfigWriteMutex);
-    return EditConfig(id, create);
+    return EditConfig(id, create, false);
 }
 
 GuildRegistry::ConfigResult GuildRegistry::UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
 {
     std::lock_guard<std::mutex> lock(mConfigWriteMutex);
-	if (!DoesGuildExist(id)) return failConfig(ConfigErrorCode::GuildNotFound);
-
-	return EditConfig(id, edit);
+	if (!DoesGuildExist(id)) return failConfig(ConfigErrorCode::GuildNotFound); // map based existance check
+	return EditConfig(id, edit, true);
 }
 
 // --------------------------- Generic Helpers ---------------------------
@@ -180,7 +181,7 @@ GuildRegistry::ConfigResult GuildRegistry::UpdateConfig(dpp::snowflake id, const
 * After editing the json it writes to file and writes to the map with a new ConfigPtr
 * All json and file failures are caught and returned to the results enum
 */
-GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit)
+GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit, bool mustExist)
 {
     auto configResult = ReadConfigJson();
     if (!configResult) return readErrorCodeToEditFailure(configResult, mConfigFileName);
@@ -190,7 +191,13 @@ GuildRegistry::ConfigResult GuildRegistry::EditConfig(dpp::snowflake id, const s
     json* guilds = tryFind(configJson, ConfigKeys::cGuilds);
     if (!guilds || !guilds->is_object())
         return failConfig(ConfigErrorCode::FileReadFailure, "Config file has no valid guilds object");
-    auto& guild = (*guilds)[std::to_string(static_cast<uint64_t>(id))]; // Use brackets here because 
+
+    const std::string guildKey = std::to_string(static_cast<uint64_t>(id));
+    if (mustExist && !tryFind(*guilds, guildKey)) // If must exist is true and you can't find the guild in the json file
+        return failConfig(ConfigErrorCode::GuildMissingFromFile,
+            std::format("Guild {} is loaded in memory but missing from '{}'", guildKey, mConfigFileName));
+    
+    auto& guild = (*guilds)[guildKey]; // Inserts if the guild isn't in the file yet iff mustExist is false
 
     try { edit(guild); } // Call the provided edit function to modify the guild's JSON configuration
     catch (...) { return failConfig(ConfigErrorCode::Exception, Exceptions::describe()); } // Any possible throws from the edit function

@@ -65,7 +65,7 @@ public:
 private:
 	// NOT DISK THREAD SAFE: use json mutex before calling for both
 	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(nlohmann::json&)>& edit, bool mustExist); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
-	std::expected<void, std::string> WriteToConfigFile(const json& configJson) const;					// Write json file updates to disk
+	std::expected<void, std::string> WriteToConfigFile(const nlohmann::json& configJson) const;					// Write json file updates to disk
 	std::expected<nlohmann::json, ReadError> ReadConfigJson() const;												// Helper to read from file and save to json object with exception handling
 
 private:

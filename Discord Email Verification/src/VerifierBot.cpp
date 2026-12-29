@@ -422,18 +422,19 @@ void VerifierBot::HandleConfigEmail(const dpp::slashcommand_t& event, dpp::comma
 
 		auto results = mGuildRegistry.UpdateConfig(event.command.guild_id, [](json& guild)
 		{
-			guild.at(ConfigKeys::cMailer).clear();
-			guild.at(ConfigKeys::cMailer).at(ConfigKeys::Mailer::cType) = Mailer::cConsole;
+			guild[ConfigKeys::cMailer] = json::object(); // Clear mailer type (might insert if the json file got corrupted and thats fine)
+			guild[ConfigKeys::cMailer][ConfigKeys::Mailer::cType] = Mailer::cConsole;
 		});
 		ReplyConfigResult(event, results, "Email mode set to **console**. Verification codes will be printed to the bot's console instead of emailed (testing only).");
 	}
 	else if (type == CommandNames::Config::Email::cSMTP)
 	{
 		const bool switchingToSMTP = guildPtr->mailer->GetType() != Mailer::Type::SMTP; // Check if user is switching from one mailer type to smtp type
-		SMTPInput smtp = parseSMTPInput(sub, switchingToSMTP);                   // Parse raw discord input into smtp struct
+		SMTPInput smtp = parseSMTPInput(sub, switchingToSMTP);                          // Parse raw discord input into smtp struct
 
 		// Early return if SMTP is selected but no config fields are changed
-		if (!switchingToSMTP && !smtp.host && !smtp.port && !smtp.username && !smtp.password && !smtp.displayName) { event.reply(dpp::message("Already in **SMTP** mode and no fields were given. Nothing changed.").set_flags(dpp::m_ephemeral)); return; }
+		if (!switchingToSMTP && !smtp.host && !smtp.port && !smtp.username && !smtp.password && !smtp.displayName)
+		{ event.reply(dpp::message("Already in **SMTP** mode and no fields were given. Nothing changed.").set_flags(dpp::m_ephemeral)); return; }
 
 		if (switchingToSMTP && (!smtp.host || !smtp.username || !smtp.password)) // Make certain fields required if switching mailer types using config
 		{

@@ -10,6 +10,24 @@ $ErrorActionPreference = "Stop"
 
 $src  = "bin/Release-x64/Discord Email Verification"
 $name = "Discord-Email-Verification"
+
+# Stop if the Release build is missing or older than the source code
+$exe = "$src/Discord Email Verification.exe"
+if (-not (Test-Path $exe)) { throw "No Release build found. Build Release x64 first." }
+
+$newest = Get-ChildItem "Discord Email Verification/src" -Recurse -File | Sort-Object LastWriteTime | Select-Object -Last 1
+if ($newest.LastWriteTime -gt (Get-Item $exe).LastWriteTime) {
+  throw "Release build is out of date: $($newest.Name) changed after it. Rebuild Release x64 first."
+}
+
+# Stop if there are uncommitted or unpushed changes
+if (git status --porcelain) { throw "You have uncommitted changes. Commit and push them first." }
+git fetch
+if ((git rev-parse HEAD) -ne (git rev-parse origin/master)) { throw "Your code doesn't match GitHub. Push or pull first." }
+
+# Stop if secrets are in the Release folder
+if (Get-ChildItem $src -Recurse -Force -Include .env, config.json) { throw "Found .env or config.json in $src. Remove them first." }
+
 Remove-Item dist -Recurse -ErrorAction Ignore
 New-Item -ItemType Directory dist/app, dist/symbols | Out-Null
 

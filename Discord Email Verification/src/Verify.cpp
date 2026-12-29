@@ -153,7 +153,7 @@ bool Verify::IsValidEmailFormat(std::string_view email) // Validate an email bas
 	if (!IsValidUsername(email.substr(0, split))) return false;
 
 	std::string domain = std::string(email.substr(split + 1));
-	return IsValidDomain(StringUtils::toLower(domain));
+	return IsValidDomain(StringUtils::toLower(domain)); // Just validating not normalizing
 }
 
 std::expected<void, Verify::SubmissionError> Verify::VerifyEmail(std::string_view email, const std::vector<std::string>& validDomains)

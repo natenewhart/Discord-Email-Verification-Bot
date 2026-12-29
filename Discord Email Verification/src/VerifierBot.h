@@ -67,6 +67,5 @@ private:
 private:
 	GuildRegistry mGuildRegistry;
 	dpp::cluster mBot;
-	Verify mVerifier;
 };
 

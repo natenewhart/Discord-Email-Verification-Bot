@@ -494,6 +494,7 @@ static std::expected<GuildRegistry::ConfigPtr, std::string> parseGuildConfig(dpp
 
     return std::make_shared<const GuildRegistry::Config>(GuildRegistry::Config
         {
+            std::make_unique<Verify>(),
             std::move(*normalizedDomains),
             std::move(*mailer),
             *verifiedId

@@ -528,7 +528,7 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 		return;
 	}
 
-	auto codeResults = mVerifier.SubmitUser(userId, userEmail, guild->domains);
+	auto codeResults = guild->verifier->SubmitUser(userId, userEmail, guild->domains);
 	if (!codeResults)
 	{
 		ReplyVerifierSubmitFail(event, codeResults.error(), guild->domains);
@@ -549,7 +549,7 @@ void VerifierBot::HandleVerify(const dpp::slashcommand_t& event, const GuildRegi
 		return;
 	}
 	const auto& err = emailResult.error();
-	mVerifier.RemoveUser(userId);
+	guild->verifier->RemoveUser(userId);
 
 	std::string msg;
 	if (err.code == Mailer::SendErrorCode::ServerError)
@@ -601,7 +601,7 @@ void VerifierBot::HandleConfirm(const dpp::slashcommand_t & event, const GuildRe
 	auto userId = event.command.usr.id;
 	std::string verificationCode = std::get<std::string>(event.get_parameter(std::string(CommandNames::Confirm::cCode)));
 
-	Verify::ConfirmationResult result = mVerifier.ConfirmUser(userId, verificationCode);
+	Verify::ConfirmationResult result = guild->verifier->ConfirmUser(userId, verificationCode);
 	if (result)
 	{
 		AddVerifiedRoleAndReply(event, guild);

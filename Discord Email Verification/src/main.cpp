@@ -1,8 +1,7 @@
 // Nate Newhart - main.cpp
 
-#include <print> // TODO: remove all print includes in whole file and prinlns
-#include <iostream>
-#include <format>
+#include <print>
+#include <cstdio>
 
 #include "Exceptions.h"
 #include "VerifierBot.h"
@@ -14,9 +13,7 @@ int BotMain()
 {
     if (!Env::load(".env"))
     {
-        std::cerr
-            << "ERROR: Failed to load the .env file.\n"
-            << "The bot needs a file named \".env\" in the same folder as the .exe.\n";
+        std::println(stderr, "ERROR: Failed to load the .env file.\nThe bot needs a file named \".env\" in the same folder as the .exe.");
         return -1;
     }
     try
@@ -26,7 +23,7 @@ int BotMain()
     }
     catch (...)
     {
-        std::cerr << "Startup failed: " << Exceptions::describe() << '\n';
+        std::println(stderr, "Startup failed: {}", Exceptions::describe());
         return -1;
     }
 

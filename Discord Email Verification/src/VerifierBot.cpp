@@ -4,6 +4,8 @@
 #include <string>
 #include <sstream>
 #include <algorithm>
+#include <print>
+#include <cstdio>
 
 #include "ConfigKeys.h"
 #include "CommandNames.h"
@@ -497,7 +499,7 @@ bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, const Gu
 
 	if (!failMsg.empty()) msg = failMsg + " " + msg; // Add user facing failure message
 
-	std::cerr << std::format("Config error in guild {}: {} {}\n", event.command.guild_id.str(), DescribeConfigErrorCode(err.code), err.detail); // Log error to console
+	std::println(stderr, "Config error in guild {}: {} {}", event.command.guild_id.str(), DescribeConfigErrorCode(err.code), err.detail); // Log error to console
 
 	event.reply(dpp::message(msg).set_flags(dpp::m_ephemeral));
 	return true;

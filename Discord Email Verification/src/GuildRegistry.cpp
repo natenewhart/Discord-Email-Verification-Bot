@@ -1,6 +1,7 @@
 #include "GuildRegistry.h"
 
-#include <iostream>
+#include <print>
+#include <cstdio>
 #include <fstream>
 #include <cstdint>
 #include <string>
@@ -36,7 +37,7 @@ GuildRegistry::GuildRegistry()
         switch (configResult.error().code)
         {
         case ReadErrorCode::Missing:
-            std::cerr << "File '" << mConfigFileName << "' not found. Creating new file.\n";
+            std::println(stderr, "File '{}' not found. Creating new file.", mConfigFileName);
             configResult = json::object(); // Set default value upon missing file failure
             break;
 
@@ -56,7 +57,7 @@ GuildRegistry::GuildRegistry()
     if (!configJson.contains(ConfigKeys::cGuilds)) // If guilds object is non existant set to empty
     {
         configJson[ConfigKeys::cGuilds] = json::object(); // Overwrite guilds object to empty
-        std::cerr << std::format("Config key '{}' missing; resetting to empty guilds object.\n", ConfigKeys::cGuilds);
+        std::println(stderr, "Config key '{}' missing; resetting to empty guilds object.", ConfigKeys::cGuilds);
     }
     else if (!configJson.at(ConfigKeys::cGuilds).is_object())
         throw std::runtime_error(std::format("Config key '{}' must be an object. Fix '{}' by hand.", ConfigKeys::cGuilds, mConfigFileName));
@@ -66,22 +67,31 @@ GuildRegistry::GuildRegistry()
     {
 #ifndef NDEBUG
         if (!guildId.empty() && guildId.front() == '_') // DEBUG ONLY: skip guilds with "_" infront. In release mode these guilds will be skipped aswell but through error message instead
-            std::cerr << "Skipping guild " << guildId << " (guilds with '_' prefix skipped): " << std::endl; continue;
+        {
+            std::println(stderr, "Skipping guild {} (guilds with '_' prefix skipped).", guildId);
+            continue;
+        }
 #endif
         auto id = convertJsonId(guildId); // Convert and check guild id json value
         if (!id)
-            std::cerr << "Skipping guild " << guildId << " (invalid guild id)." << std::endl; continue;
+        {
+            std::println(stderr, "Skipping guild {} (invalid guild id).", guildId);
+            continue;
+        }
 
         auto configPtr = parseGuildConfig(*id, guild); // File corruption and outside file editing check
         if (!configPtr)                                // validation check [i.e. is the json data biding by my guild json field rules]
-            std::cerr << "Skipping guild " << guildId << " (invalid settings): " << configPtr.error() << std::endl; continue;
+        {
+            std::println(stderr, "Skipping guild {} (invalid settings): {}", guildId, configPtr.error());
+            continue;
+        }
 
         mGuildIdToConfigMap.emplace(id.value(), *configPtr); // Save to config hash map
     }
     if (configJson != original) // If parseGuildConfig made edits write these changes back to disk
     {
         auto results = WriteToConfigFile(configJson);
-        if (!results) std::cerr << results.error() << std::endl; // Report write errors
+        if (!results) std::println(stderr, "Failed to save config changes made during load to '{}': {}. The bot will use the changes for now, but the file on disk is unchanged.", mConfigFileName, results.error()); // Report write errors
     }
 }
 
@@ -120,7 +130,7 @@ static std::unexpected<GuildRegistry::ConfigError> readErrorCodeToEditFailure(co
     const auto& err = configResult.error();
 
     if (!err.detail.empty()) // Console only, never return this detail to Discord
-        std::cerr << std::format("Failed to read config file '{}': {}\n", configFileName, err.detail);
+        std::println(stderr, "Failed to read config file '{}': {}", configFileName, err.detail);
 
     switch (err.code)
     {

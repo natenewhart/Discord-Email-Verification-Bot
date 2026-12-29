@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <print> // TODO: remove all print includes
+#include <print>
 #include <format>
 
 #include <dpp/dpp.h>

@@ -8,11 +8,13 @@
 #include <unordered_map>
 #include <functional>
 #include <dpp/dpp.h>
+#include <expected>
+#include <mutex>
+#include <vector>
+#include <nlohmann/json.hpp>
 
 #include "Mailer.h"
 #include "Verify.h"
-
-using json = nlohmann::json; // TODO: possibly remove this and clean up file
 
 class GuildRegistry
 {
@@ -57,14 +59,14 @@ public:
 	std::unordered_map<dpp::snowflake, ConfigPtr> GetAll() const;
 	
 	std::expected<void, ConfigError> DeleteConfig(dpp::snowflake id);                       // Delete guild config from map and disk. Can only run if guild exists before hand
-	ConfigResult CreateConfig(dpp::snowflake id, const std::function<void(json&)>& create); // Create new guild config. Doesn't check for guild existance before hand
-	ConfigResult UpdateConfig(dpp::snowflake id, const std::function<void(json&)>& edit);   // Edit config values given edit function. Will return error if guild doesn't exist when you call this
+	ConfigResult CreateConfig(dpp::snowflake id, const std::function<void(nlohmann::json&)>& create); // Create new guild config. Doesn't check for guild existance before hand
+	ConfigResult UpdateConfig(dpp::snowflake id, const std::function<void(nlohmann::json&)>& edit);   // Edit config values given edit function. Will return error if guild doesn't exist when you call this
 
 private:
 	// NOT DISK THREAD SAFE: use json mutex before calling for both
-	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(json&)>& edit, bool mustExist); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
+	ConfigResult EditConfig(dpp::snowflake id, const std::function<void(nlohmann::json&)>& edit, bool mustExist); // Unsafe edit of guild config json file, doesn't check guilds existance but allows you to edit json data 
 	std::expected<void, std::string> WriteToConfigFile(const json& configJson) const;					// Write json file updates to disk
-	std::expected<json, ReadError> ReadConfigJson() const;												// Helper to read from file and save to json object with exception handling
+	std::expected<nlohmann::json, ReadError> ReadConfigJson() const;												// Helper to read from file and save to json object with exception handling
 
 private:
 	std::unordered_map<dpp::snowflake, ConfigPtr> mGuildIdToConfigMap;

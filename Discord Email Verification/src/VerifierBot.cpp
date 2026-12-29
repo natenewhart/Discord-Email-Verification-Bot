@@ -9,6 +9,8 @@
 #include "CommandNames.h"
 #include "StringUtils.h"
 
+using json = nlohmann::json;
+
 // Discord input limits for the domains list option
 static constexpr int64_t cMinDomainsInputLength = 3;   // shortest valid domain: a.b
 static constexpr int64_t cMaxDomainsInputLength = 500; // roughly 20 domains

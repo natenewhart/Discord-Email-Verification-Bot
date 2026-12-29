@@ -17,6 +17,8 @@
 #include "EnvLoader.h"
 #include "StringUtils.h"
 
+using json = nlohmann::json;
+
 static std::unexpected<GuildRegistry::ConfigError> failConfig(GuildRegistry::ConfigErrorCode code, std::string detail = ""); // std::unexpected failure return helper
 static std::unexpected<GuildRegistry::ReadError>   failRead  (GuildRegistry::ReadErrorCode   code, std::string detail = ""); // std::unexpected read failure return helper
 

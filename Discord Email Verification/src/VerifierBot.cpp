@@ -491,7 +491,7 @@ bool VerifierBot::ReplyIfConfigFailed(const dpp::slashcommand_t& event, const Gu
 	const auto& err = result.error();
 
 	// TODO: why am i even splitting this up into 2 parts if the else part would also just add some extra detail to the message...
-	if (err.code == GuildRegistry::ConfigErrorCode::GuildInvalidInput && !err.detail.empty()) // Only give error messages that pertain to the user
+	if (err.code == GuildRegistry::ConfigErrorCode::GuildInvalidInput && !err.detail.empty())
 		msg = err.detail;
 	else
 		msg = err.detail.empty() ? DescribeConfigErrorCode(err.code)

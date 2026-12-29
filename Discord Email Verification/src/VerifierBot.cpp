@@ -473,7 +473,7 @@ std::string VerifierBot::DescribeConfigErrorCode(GuildRegistry::ConfigErrorCode 
 	case GuildRegistry::ConfigErrorCode::FileWriteFailure:
 		return "Couldn't save the settings file. Check the bot logs.";
 	case GuildRegistry::ConfigErrorCode::Exception:
-		return "Something went wrong with the settings. Check the bot logs."; // TODO: if you let write to file throw then this needs to change to be less specific
+		return "Something went wrong while saving this server's settings, so nothing was changed. Check the bot logs.";
 	case GuildRegistry::ConfigErrorCode::GuildInvalidInput:
 		return "The guild config data you inputted was invalid.";
 	case GuildRegistry::ConfigErrorCode::GuildNotFound:

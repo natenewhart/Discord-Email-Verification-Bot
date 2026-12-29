@@ -110,7 +110,7 @@ The easiest way to run the bot is with a prebuilt release, so no compiling is ne
 2. Rename `.env.example` to `.env` and open it in a text editor. Set `BOT_TOKEN` to your bot token:
    ```env
    BOT_TOKEN=your_bot_token
-   CONFIG_FILE=config.json (don't edit this line)
+   CONFIG_FILE=config.json
    ```
 3. Run `Discord Email Verification.exe` to host the bot on your system.
 4. If a discord server invites your bot and runs `/setup` they will have their data saved to the `config.json` file in your `.exe` directory.

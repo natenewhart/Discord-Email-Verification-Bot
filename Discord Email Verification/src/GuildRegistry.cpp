@@ -45,19 +45,21 @@ GuildRegistry::GuildRegistry()
             throw std::runtime_error(std::format("Error while reading config file '{}' (code {}; {}).", mConfigFileName, static_cast<int>(configResult.error().code), configResult.error().detail));
         }
     }
-
     auto& configJson    = *configResult;
     const auto original =  configJson;
-    if (!configJson.is_object()) // Overwrite bad json data (empty file), arrays, strings, numbers
-    {
-        configJson = json::object();
-        std::cerr << std::format("Config file '{}' has empty or bad data. Initializing empty json object.\n", mConfigFileName);
-    }
-    if (!configJson.contains(ConfigKeys::cGuilds) || !configJson.at(ConfigKeys::cGuilds).is_object())
+
+    if (!configJson.is_object())
+        throw std::runtime_error(std::format("Config file must be a json object. Fix '{}' by hand.", mConfigFileName));
+
+    if (!configJson.contains(ConfigKeys::cGuilds)) // If guilds object is non existant set to empty
     {
         configJson[ConfigKeys::cGuilds] = json::object(); // Overwrite guilds object to empty
-        std::cerr << std::format("Config key '{}' missing or not an object; resetting to empty guilds object.\n", ConfigKeys::cGuilds);
+        std::cerr << std::format("Config key '{}' missing; resetting to empty guilds object.\n", ConfigKeys::cGuilds);
     }
+    else if (!configJson.at(ConfigKeys::cGuilds).is_object())
+        throw std::runtime_error(std::format("Config key '{}' must be an object. Fix '{}' by hand.", ConfigKeys::cGuilds, mConfigFileName));
+
+    // Iterate over guilds in json file
     for (auto& [guildId, guild] : configJson.at(ConfigKeys::cGuilds).items())
     {
         try // Try-catch around validateAndCleanGuild so .at() failures get skipped and not thrown out of constructor
